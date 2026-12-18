@@ -1,0 +1,6 @@
+{
+  "appId": "com.myapp.generated",
+  "appName": "CryptoSCR",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
