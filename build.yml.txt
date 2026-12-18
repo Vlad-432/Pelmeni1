@@ -1,0 +1,43 @@
+name: build
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Распаковать project.zip (если загружен)
+        run: |
+          if [ -f project.zip ]; then
+            unzip -oq project.zip
+            rm project.zip
+            git config user.name "build"
+            git config user.email "build@users.noreply.github.com"
+            git add -A
+            git commit -m "project" || true
+            git push
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+
+      - run: gradle assembleRelease --no-daemon
+
+      - run: cp app/build/outputs/apk/release/app-release.apk CryptoScr.apk
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Build ${{ github.run_number }}
+          files: CryptoScr.apk
