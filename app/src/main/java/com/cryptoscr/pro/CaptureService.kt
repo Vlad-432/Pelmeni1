@@ -115,11 +115,12 @@ class CaptureService : Service() {
         try {
             lastRun = SystemClock.elapsedRealtime()
             val p = img.planes[0]
-            val res = Analyzer.analyze(p.buffer, img.width, img.height, p.rowStride)
+            val res = Analyzer.analyze(p.buffer, img.width, img.height, p.rowStride, State.mode, State.tf)
             State.chart = res.chart
             State.signal = res.signal
             State.conf = res.conf
             State.candles = res.n
+            State.exp = res.exp
             overlay?.update(res)
         } catch (_: Exception) {
         } finally {

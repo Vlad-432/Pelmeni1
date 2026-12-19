@@ -60,14 +60,27 @@ class Overlay(ctx: Context) {
         attached = true
     }
 
+    private val names = mapOf(
+        "combo" to "Комбинированная", "trend" to "Тренд", "rsi" to "RSI",
+        "macd" to "MACD", "bb" to "Боллинджер", "stoch" to "Стохастик"
+    )
+
     fun update(r: Analyzer.Result) = ui.post {
+        val e = "${r.exp} мин"
         shortText = when {
             !r.chart -> "∅"
-            r.signal == "BUY" -> "▲"
-            r.signal == "SELL" -> "▼"
+            r.signal == "BUY" -> "▲ $e"
+            r.signal == "SELL" -> "▼ $e"
             else -> "•"
         }
-        longText = if (r.chart) "Вижу график · свечей ${r.n}\n${r.signal} ${r.conf}%" else "График не найден (${r.n})"
+        val head = if (r.chart) "Вижу график · свечей ≈${r.n}" else "График не найден (${r.n})"
+        val line = when {
+            !r.chart -> ""
+            r.signal == "BUY" -> "\n▲ ВВЕРХ на $e · ${r.conf}%"
+            r.signal == "SELL" -> "\n▼ ВНИЗ на $e · ${r.conf}%"
+            else -> "\nЖдать · ${r.conf}%"
+        }
+        longText = head + line + "\n${names[State.mode] ?: "Комбинированная"} · свеча ${State.tf} мин"
         render()
     }
 
