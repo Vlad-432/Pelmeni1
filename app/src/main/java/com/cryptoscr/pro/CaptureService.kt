@@ -69,6 +69,7 @@ class CaptureService : Service() {
         startCapture()
 
         overlay = Overlay(this).also { it.show() }
+        Hub.overlay = overlay
         State.running = true
         return START_NOT_STICKY
     }
@@ -115,13 +116,22 @@ class CaptureService : Service() {
         try {
             lastRun = SystemClock.elapsedRealtime()
             val p = img.planes[0]
-            val res = Analyzer.analyze(p.buffer, img.width, img.height, p.rowStride, State.mode, State.tf)
-            State.chart = res.chart
-            State.signal = res.signal
-            State.conf = res.conf
-            State.candles = res.n
-            State.exp = res.exp
-            overlay?.update(res)
+            val f = Analyzer.analyze(p.buffer, img.width, img.height, p.rowStride)
+            State.chart = f.chart
+            State.candles = f.n
+            val ov = overlay
+            if (!f.chart) {
+                ov?.setStatus("∅", "График не найден (${f.n})")
+            } else if (f.n < 100) {
+                ov?.setStatus("…", "Мало свечей: ${f.n} из 100\nОтдалите график")
+            } else {
+                val web = Hub.web
+                if (web == null) {
+                    ov?.setStatus("!", "Откройте CryptoScr\nи не закрывайте его")
+                } else {
+                    web.post { web.evaluateJavascript("window.__csr&&window.__csr(${f.json},${f.n})", null) }
+                }
+            }
         } catch (_: Exception) {
         } finally {
             img.close()
@@ -135,6 +145,7 @@ class CaptureService : Service() {
         pending?.close()
         pending = null
         overlay?.hide()
+        Hub.overlay = null
         display?.release()
         reader?.close()
         projection?.unregisterCallback(stopCb)

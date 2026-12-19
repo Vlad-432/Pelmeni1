@@ -21,34 +21,20 @@ class MainActivity : Activity() {
     private var pending = false
     private val asked = mutableSetOf<String>()
 
-    // Панель управления поверх вашей страницы (index.html менять не нужно):
-    // двигается за значок ⋮⋮, ⚙ открывает выбор вида анализа и таймфрейма
+    // Панель поверх вашей страницы (index.html менять не нужно): ▶ запускает анализ экрана,
+    // за значок ⋮⋮ её можно перетащить. __csr получает свечи с экрана и считает сигнал
+    // ТЕМ ЖЕ calculateSignal, что и сам скринер: вид анализа берётся из «Настроек графика».
     private val panel = """
 (function(){
  if(document.getElementById('csr')||!window.Native)return;
- var K='csr_cfg',PK='csr_pos',cfg={mode:'combo',tf:1};
- try{cfg=JSON.parse(localStorage.getItem(K))||cfg}catch(e){}
- function push(){Native.setConfig(cfg.mode,cfg.tf);localStorage.setItem(K,JSON.stringify(cfg))}
- push();
+ var PK='csr_pos';
  var st=document.createElement('style');
- st.textContent='#csr{position:fixed;z-index:2147483647;left:8px;bottom:8px;display:flex;align-items:center;background:#222;color:#fff;border-radius:22px;font:14px sans-serif;box-shadow:0 2px 8px #000a}#csr span,#csr button{padding:10px 12px;border:0;background:none;color:#fff;font:inherit}#csr-h{opacity:.5;touch-action:none}#csr-s{position:fixed;z-index:2147483647;left:0;right:0;bottom:0;background:#1b1b1b;color:#eee;padding:16px;border-radius:16px 16px 0 0;font:14px sans-serif;display:none}#csr-s select{width:100%;padding:10px;margin:8px 0 2px;background:#333;color:#fff;border:0;border-radius:8px;font:inherit}#csr-s small{display:block;color:#999;margin-bottom:12px;line-height:1.4}#csr-s button{width:100%;padding:12px;border:0;border-radius:10px;background:#e8a93a;color:#111;font:bold 15px sans-serif}';
+ st.textContent='#csr{position:fixed;z-index:2147483647;left:8px;bottom:8px;display:flex;align-items:center;background:#222;color:#fff;border-radius:22px;font:14px sans-serif;box-shadow:0 2px 8px #000a}#csr span,#csr button{padding:10px 12px;border:0;background:none;color:#fff;font:inherit}#csr-h{opacity:.5;touch-action:none}';
  document.head.appendChild(st);
  var bar=document.createElement('div');bar.id='csr';
- bar.innerHTML='<span id="csr-h">&#8942;&#8942;</span><button id="csr-go">&#9654; Анализ</button><button id="csr-set">&#9881;</button>';
- var sh=document.createElement('div');sh.id='csr-s';
- sh.innerHTML='<b>Анализ по экрану</b>'
-  +'<select id="csr-m"><option value="combo">Комбинированная</option><option value="trend">Тренд</option><option value="rsi">RSI</option><option value="macd">MACD</option><option value="bb">Боллинджер</option><option value="stoch">Стохастик</option></select>'
-  +'<small>Как считается сигнал. «Комбинированная» усредняет все остальные виды. Расчёт идёт по картинке графика, поэтому приблизительный.</small>'
-  +'<select id="csr-t"><option value="1">Свеча 1 мин</option><option value="2">Свеча 2 мин</option><option value="3">Свеча 3 мин</option><option value="5">Свеча 5 мин</option><option value="10">Свеча 10 мин</option><option value="15">Свеча 15 мин</option><option value="30">Свеча 30 мин</option><option value="60">Свеча 1 час</option></select>'
-  +'<small>Поставьте тот же таймфрейм, что открыт у брокера. Время ставки = 1-3 свечи: чем сильнее сигнал, тем короче.</small>'
-  +'<button id="csr-ok">Готово</button>';
- document.body.appendChild(bar);document.body.appendChild(sh);
+ bar.innerHTML='<span id="csr-h">&#8942;&#8942;</span><button id="csr-go">&#9654; Анализ</button>';
+ document.body.appendChild(bar);
  var q=function(i){return document.getElementById(i)};
- q('csr-m').value=cfg.mode;q('csr-t').value=String(cfg.tf);
- q('csr-m').onchange=function(){cfg.mode=this.value;push()};
- q('csr-t').onchange=function(){cfg.tf=parseInt(this.value);push()};
- q('csr-set').onclick=function(){sh.style.display='block'};
- q('csr-ok').onclick=function(){sh.style.display='none'};
  var on=false;
  q('csr-go').onclick=function(){on?Native.stop():Native.start()};
  try{var p=JSON.parse(localStorage.getItem(PK));if(p){bar.style.left=p.l+'px';bar.style.top=p.t+'px';bar.style.bottom='auto'}}catch(e){}
@@ -60,6 +46,14 @@ class MainActivity : Activity() {
   bar.style.left=l+'px';bar.style.top=tp+'px';bar.style.bottom='auto';e.preventDefault()},{passive:false});
  h.addEventListener('touchend',function(){localStorage.setItem(PK,JSON.stringify({l:parseInt(bar.style.left),t:parseInt(bar.style.top)}))});
  setInterval(function(){try{var s=JSON.parse(Native.state());on=s.running;q('csr-go').textContent=on?'\u25A0 Анализ':'\u25B6 Анализ'}catch(e){}},1000);
+ window.__csr=function(arr,n){
+  try{
+   var c=arr.map(function(a){return{time:0,open:a[0],high:a[1],low:a[2],close:a[3],volume:0}});
+   var r=calculateSignal(c);
+   var names=getActiveStrategies().map(function(id){return(STRATEGIES[id]||STRATEGIES.combined).label.replace(/ \(.*\)/,'')});
+   Native.onResult(JSON.stringify({signal:r.signal,score:r.score,min:Math.round(r.duration/60000),names:names.join(' + '),n:n}));
+  }catch(e){Native.onResult(JSON.stringify({err:String(e)}))}
+ };
 })();
 """
 
@@ -78,7 +72,15 @@ class MainActivity : Activity() {
             }
         }
         web.addJavascriptInterface(Bridge(), "Native")
+        Hub.web = web
+        // чтобы расчёт не замирал, когда вы смотрите брокера
+        web.setRendererPriorityPolicy(WebView.RENDERER_PRIORITY_IMPORTANT, false)
         web.loadUrl(BuildConfig.UI_URL.ifEmpty { "file:///android_asset/index.html" })
+    }
+
+    override fun onDestroy() {
+        if (Hub.web === web) Hub.web = null
+        super.onDestroy()
     }
 
     // После возврата из системных настроек/диалога идём к следующему шагу сами.
@@ -139,9 +141,27 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface
-        fun setConfig(mode: String, tf: Int) {
-            State.mode = mode
-            State.tf = tf
+        fun onResult(json: String) {
+            try {
+                val o = org.json.JSONObject(json)
+                val ov = Hub.overlay
+                if (o.has("err")) {
+                    ov?.setStatus("!", "Ошибка расчёта:\n" + o.getString("err"))
+                    return
+                }
+                val sig = o.getString("signal")
+                val score = o.getInt("score")
+                val min = o.getInt("min")
+                val arrow = when (sig) { "BUY" -> "▲"; "SELL" -> "▼"; else -> "•" }
+                State.signal = sig
+                State.conf = score
+                State.exp = min
+                val short = if (sig == "WAIT") "•" else "$arrow ${min}м"
+                val long = "Вижу график · свечей ${o.getInt("n")}\n$arrow $sig · Сила $score/100\n" +
+                    "реком. время $min мин\n${o.getString("names")}"
+                ov?.setStatus(short, long)
+            } catch (_: Exception) {
+            }
         }
 
         @JavascriptInterface

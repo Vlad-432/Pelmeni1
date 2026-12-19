@@ -8,21 +8,22 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
- * Находит свечи на кадре без привязки к цвету, собирает из них ряд цен
- * и считает сигнал выбранным видом анализа (Signals).
- * Индикаторы считаются по картинке, то есть приблизительно: цена свечи берётся как середина high-low.
+ * Находит свечи на кадре без привязки к цвету и собирает из них ряд open/high/low/close.
+ * Сигнал считает не этот код, а сама страница приложения (calculateSignal), см. MainActivity.
+ * Масштаб цены условный: подобран так, чтобы ATR был около 0.1% от цены 1000.
  */
 object Analyzer {
-    class Result(val chart: Boolean, val signal: String, val conf: Int, val n: Int, val exp: Int)
+    /** json = [[open,high,low,close],...] от старых свечей к новым */
+    class Frame(val chart: Boolean, val n: Int, val json: String)
 
     private class Comp(val cx: Double, val y0: Int, val y1: Int, val cw: Int) {
         val h: Int get() = y1 - y0 + 1
         val mid: Double get() = (y0 + y1) / 2.0
     }
 
-    private fun none(n: Int) = Result(false, "WAIT", 0, n, 0)
+    private fun none(n: Int) = Frame(false, n, "")
 
-    fun analyze(buf: ByteBuffer, w: Int, h: Int, stride: Int, mode: String, tf: Int): Result {
+    fun analyze(buf: ByteBuffer, w: Int, h: Int, stride: Int): Frame {
         // масштаб по короткой стороне, чтобы портрет и ландшафт считались одинаково
         val sx = min(w, h) / 720.0
         // по горизонтали берём каждый пиксель (иначе плотный график слипается), по вертикали сжимаем
@@ -246,122 +247,92 @@ object Analyzer {
         }
         if (top[0] == Int.MAX_VALUE) return none(n)
 
-        // цена растёт вверх: меняем знак; растяжку по вертикали убираем
-        val hi = DoubleArray(slots) { -(top[it] + kd).toDouble() }
-        val lo = DoubleArray(slots) { -(bot[it] - kd).toDouble() }
-        val c = DoubleArray(slots) { (hi[it] + lo[it]) / 2.0 }
-
-        val v = Signals.score(mode, c, hi, lo)
-        val signal = when {
-            v > 0.25 -> "BUY"
-            v < -0.25 -> "SELL"
-            else -> "WAIT"
+        // 11) тело свечи: строки, где «чернил» почти столько же, сколько в самой широкой (у пустых свечей это рамка)
+        val op = DoubleArray(slots)
+        val hiP = DoubleArray(slots)
+        val loP = DoubleArray(slots)
+        val cl = DoubleArray(slots)
+        var prevClose = Double.NaN
+        for (i in 0 until slots) {
+            val xc = xmin + i * pFinal
+            val xa = max(0, (xc - pFinal / 2).roundToInt())
+            val xb = min(w - 1, max(xa, (xc + pFinal / 2).roundToInt() - 1))
+            val yt = min(top[i] + kd, bot[i] - kd)
+            val yb = max(top[i] + kd, bot[i] - kd)
+            val rows = yb - yt + 1
+            val cnt = IntArray(rows)
+            var maxC = 0
+            for (r in 0 until rows) {
+                val base = (yt + r) * w
+                var cn = 0
+                for (x in xa..xb) if (ink[base + x]) cn++
+                cnt[r] = cn
+                if (cn > maxC) maxC = cn
+            }
+            var bt = yt
+            var bb = yb
+            if (maxC > 0) {
+                val thr = max(1.0, 0.6 * maxC)
+                var f = -1
+                var l = -1
+                for (r in 0 until rows) if (cnt[r] >= thr) { if (f < 0) f = r; l = r }
+                if (f >= 0) { bt = yt + f; bb = yt + l }
+            }
+            // направление: по цвету (зелёная вверх, красная вниз), без цвета: открытие ближе к закрытию прошлой свечи
+            var gN = 0
+            var rN = 0
+            var py = bt
+            val step = max(1, (bb - bt) / 6)
+            while (py <= bb) {
+                val yN = min(h - 1, py * ky + ky / 2)
+                for (x in xa..xb) {
+                    if (!ink[py * w + x]) continue
+                    val q = yN * stride + x * 4
+                    val pr = buf.get(q).toInt() and 255
+                    val pg = buf.get(q + 1).toInt() and 255
+                    val pb = buf.get(q + 2).toInt() and 255
+                    if (pg > 110 && pg > pr + 40 && pg >= pb - 10) gN++
+                    else if (pr > 150 && pr > pg + 60 && pr > pb + 40) rN++
+                }
+                py += step
+            }
+            val up = when {
+                gN >= 2 && gN > rN * 1.5 -> true
+                rN >= 2 && rN > gN * 1.5 -> false
+                prevClose.isNaN() -> true
+                else -> abs(-bb - prevClose) <= abs(-bt - prevClose)
+            }
+            val bodyHi = -bt.toDouble()
+            val bodyLo = -bb.toDouble()
+            op[i] = if (up) bodyLo else bodyHi
+            cl[i] = if (up) bodyHi else bodyLo
+            hiP[i] = -yt.toDouble()
+            loP[i] = -yb.toDouble()
+            prevClose = cl[i]
         }
-        val conf = min(99, (abs(v) * 100).toInt())
-        return Result(true, signal, conf, slots, if (signal == "WAIT") 0 else Signals.expiry(tf, conf))
+
+        // условный масштаб цены: ATR примерно 0.1% от цены 1000
+        var sumTr = 0.0
+        var cntTr = 0
+        for (i in max(1, slots - 14) until slots) {
+            sumTr += max(hiP[i] - loP[i], max(abs(hiP[i] - cl[i - 1]), abs(loP[i] - cl[i - 1])))
+            cntTr++
+        }
+        val atrPx = if (cntTr > 0 && sumTr > 0) sumTr / cntTr else 1.0
+        val ref = cl[slots - 1]
+        fun px(v: Double) = 1000.0 + (v - ref) / atrPx
+
+        val from = max(0, slots - 260)
+        val sb = StringBuilder("[")
+        for (i in from until slots) {
+            if (i > from) sb.append(',')
+            sb.append('[').append(px(op[i])).append(',').append(px(hiP[i])).append(',')
+                .append(px(loP[i])).append(',').append(px(cl[i])).append(']')
+        }
+        sb.append(']')
+        return Frame(true, slots, sb.toString())
     }
 
     private fun link(a: Comp, b: Comp, sy: Double): Boolean =
         abs(b.mid - a.mid) <= 1.2 * max(a.h, b.h) + 4 * sy
-}
-
-/** Виды анализа. Оценка от -1 (вниз) до +1 (вверх), считается по последним свечам. */
-object Signals {
-    private fun clamp(v: Double) = max(-1.0, min(1.0, v))
-
-    private fun ema(x: DoubleArray, n: Int): DoubleArray {
-        val a = 2.0 / (n + 1)
-        val out = DoubleArray(x.size)
-        var e = x[0]
-        for (i in x.indices) { e = a * x[i] + (1 - a) * e; out[i] = e }
-        return out
-    }
-
-    fun score(mode: String, c: DoubleArray, hi: DoubleArray, lo: DoubleArray): Double {
-        val n = c.size
-
-        fun trend(): Double {
-            val nn = min(30, n)
-            val s0 = n - nn
-            val xm = (nn - 1) / 2.0
-            var ym = 0.0
-            for (i in 0 until nn) ym += c[s0 + i]
-            ym /= nn
-            var num = 0.0
-            var den = 0.0
-            for (i in 0 until nn) {
-                num += (i - xm) * (c[s0 + i] - ym)
-                den += (i - xm) * (i - xm)
-            }
-            var mx = -1e18
-            var mn = 1e18
-            for (i in s0 until n) { mx = max(mx, hi[i]); mn = min(mn, lo[i]) }
-            val frac = num / den * (nn - 1) / max(1e-9, mx - mn)
-            return if (abs(frac) < 0.1) 0.0 else clamp(frac / 0.5)
-        }
-
-        fun rsi(): Double {
-            if (n < 15) return 0.0
-            var g = 0.0
-            var l = 0.0
-            for (i in n - 14 until n) {
-                val d = c[i] - c[i - 1]
-                if (d > 0) g += d else l -= d
-            }
-            val r = if (l == 0.0) 100.0 else 100 - 100 / (1 + g / l)
-            return clamp((50 - r) / 25)
-        }
-
-        fun macd(): Double {
-            if (n < 35) return 0.0
-            val e12 = ema(c, 12)
-            val e26 = ema(c, 26)
-            val m = DoubleArray(n) { e12[it] - e26[it] }
-            val sg = ema(m, 9)
-            var mx = -1e18
-            var mn = 1e18
-            for (i in max(0, n - 60) until n) { mx = max(mx, hi[i]); mn = min(mn, lo[i]) }
-            return clamp((m[n - 1] - sg[n - 1]) / (0.03 * max(1e-9, mx - mn)))
-        }
-
-        fun bb(): Double {
-            if (n < 20) return 0.0
-            var mean = 0.0
-            for (i in n - 20 until n) mean += c[i]
-            mean /= 20
-            var v = 0.0
-            for (i in n - 20 until n) v += (c[i] - mean) * (c[i] - mean)
-            val sd = sqrt(v / 20)
-            val z = if (sd == 0.0) 0.0 else (c[n - 1] - mean) / sd
-            return clamp(-z / 2)
-        }
-
-        fun stoch(): Double {
-            if (n < 14) return 0.0
-            var hh = -1e18
-            var ll = 1e18
-            for (i in n - 14 until n) { hh = max(hh, hi[i]); ll = min(ll, lo[i]) }
-            val k = if (hh == ll) 50.0 else (c[n - 1] - ll) / (hh - ll) * 100
-            return clamp((50 - k) / 30)
-        }
-
-        return when (mode) {
-            "trend" -> trend()
-            "rsi" -> rsi()
-            "macd" -> macd()
-            "bb" -> bb()
-            "stoch" -> stoch()
-            else -> (trend() + rsi() + macd() + bb() + stoch()) / 5
-        }
-    }
-
-    /** Время ставки: 1-3 свечи выбранного таймфрейма (сильнее сигнал, короче), ближайшее из стандартных. */
-    fun expiry(tf: Int, conf: Int): Int {
-        val bars = if (conf >= 70) 1 else if (conf >= 45) 2 else 3
-        val want = max(1, tf) * bars
-        val opts = intArrayOf(1, 2, 3, 5, 10, 15, 30, 60, 120, 240)
-        var best = opts[0]
-        for (o in opts) if (abs(o - want) < abs(best - want)) best = o
-        return best
-    }
 }
