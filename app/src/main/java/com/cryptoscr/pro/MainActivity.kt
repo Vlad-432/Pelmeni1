@@ -49,6 +49,12 @@ class MainActivity : Activity() {
  window.__csr=function(arr,n){
   try{
    var c=arr.map(function(a){return{time:0,open:a[0],high:a[1],low:a[2],close:a[3],volume:0}});
+   // calculateSignal требует 100 свечей: если на экране меньше, историю слева продолжаем зеркально (тот же тренд)
+   while(c.length<100){
+    var p0=c[0].open,k=Math.min(c.length,100-c.length),add=[];
+    for(var j=1;j<=k;j++){var s0=c[j-1];add.unshift({time:0,open:2*p0-s0.close,high:2*p0-s0.low,low:2*p0-s0.high,close:2*p0-s0.open,volume:0})}
+    c=add.concat(c);
+   }
    var r=calculateSignal(c);
    var names=getActiveStrategies().map(function(id){return(STRATEGIES[id]||STRATEGIES.combined).label.replace(/ \(.*\)/,'')});
    Native.onResult(JSON.stringify({signal:r.signal,score:r.score,min:Math.round(r.duration/60000),names:names.join(' + '),n:n}));
@@ -153,12 +159,12 @@ class MainActivity : Activity() {
                 val score = o.getInt("score")
                 val min = o.getInt("min")
                 val arrow = when (sig) { "BUY" -> "▲"; "SELL" -> "▼"; else -> "•" }
+                val pct = if (sig == "SELL") 100 - score else score
                 State.signal = sig
-                State.conf = score
+                State.conf = pct
                 State.exp = min
-                val short = if (sig == "WAIT") "•" else "$arrow ${min}м"
-                val long = "Вижу график · свечей ${o.getInt("n")}\n$arrow $sig · Сила $score/100\n" +
-                    "реком. время $min мин\n${o.getString("names")}"
+                val short = arrow
+                val long = "Вижу график · свечей ${o.getInt("n")}\n$sig $pct%"
                 ov?.setStatus(short, long)
             } catch (_: Exception) {
             }

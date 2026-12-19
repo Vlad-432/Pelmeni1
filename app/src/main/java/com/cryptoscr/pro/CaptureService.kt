@@ -122,8 +122,6 @@ class CaptureService : Service() {
             val ov = overlay
             if (!f.chart) {
                 ov?.setStatus("∅", "График не найден (${f.n})")
-            } else if (f.n < 100) {
-                ov?.setStatus("…", "Мало свечей: ${f.n} из 100\nОтдалите график")
             } else {
                 val web = Hub.web
                 if (web == null) {
