@@ -2,6 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
+<meta name="theme-color" content="#060912">
 <meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
 
 <title>CryptoScr</title>
@@ -11,45 +12,140 @@
 <meta name="application-name" content="CryptoScr">
 <meta name="apple-mobile-web-app-title" content="CryptoScr">
 
+<script>
+(function(){try{
+var d=document.documentElement;
+d.setAttribute("data-theme",localStorage.getItem("cryptoScreenTheme")||"aurora");
+if(localStorage.getItem("cryptoScreenGlass")==="off")d.classList.add("no-glass");
+}catch(e){}})();
+</script>
 <style>
-*{box-sizing:border-box}
+/* =========================================================
+   ТЕМА «ЖИДКОЕ СТЕКЛО»
+   Все цвета — через переменные. Тема и стекло переключаются в
+   Настройки → Вид (атрибут data-theme и класс no-glass на <html>).
+========================================================= */
+:root,
+html[data-theme="aurora"]{
+    --bg:#060912;
+    --blob1:rgba(84,104,255,.50);
+    --blob2:rgba(176,86,255,.34);
+    --blob3:rgba(20,200,170,.28);
+    --accent:#7FA5FF;
+    --accent-2:#A58BFF;
+    --accent-ink:#0A0F20;
+    --accent-soft:rgba(127,165,255,.18);
+}
+html[data-theme="graphite"]{
+    --bg:#0A0B0F;
+    --blob1:rgba(255,170,60,.17);
+    --blob2:rgba(130,140,165,.22);
+    --blob3:rgba(255,255,255,.05);
+    --accent:#FFB340;
+    --accent-2:#FF9500;
+    --accent-ink:#1A1203;
+    --accent-soft:rgba(255,179,64,.18);
+}
+html[data-theme="ocean"]{
+    --bg:#031017;
+    --blob1:rgba(6,190,215,.42);
+    --blob2:rgba(40,110,255,.36);
+    --blob3:rgba(20,210,150,.28);
+    --accent:#52E0D0;
+    --accent-2:#4DB8FF;
+    --accent-ink:#031017;
+    --accent-soft:rgba(82,224,208,.18);
+}
+:root{
+    --text:#F4F6FB;
+    --text-2:rgba(236,241,255,.66);
+    --text-3:rgba(236,241,255,.40);
+    --glass:rgba(255,255,255,.075);
+    --glass-2:rgba(255,255,255,.12);
+    --glass-in:rgba(255,255,255,.055);
+    --sheet:rgba(24,28,46,.62);
+    --stroke:rgba(255,255,255,.15);
+    --stroke-soft:rgba(255,255,255,.085);
+    --hi:inset 0 1px 0 rgba(255,255,255,.20);
+    --shadow:0 10px 34px rgba(0,0,0,.38);
+    --blur:blur(22px) saturate(170%);
+    --up:#30D158;
+    --down:#FF453A;
+    --warn:#FFB340;
+    --info:#64D2FF;
+    --r-card:24px;
+    --r-in:14px;
+    --hdr:86px;
+}
+
+/* без поддержки размытия или при выключенном «стекле» — плотные панели */
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){
+    :root{
+        --glass:rgba(30,35,56,.92);
+        --glass-2:rgba(44,50,76,.95);
+        --sheet:rgba(26,30,50,.97);
+    }
+}
+html.no-glass{
+    --glass:rgba(30,35,56,.92);
+    --glass-2:rgba(44,50,76,.95);
+    --sheet:rgba(26,30,50,.97);
+    --blur:none;
+}
+
+*{
+    box-sizing:border-box;
+    -webkit-tap-highlight-color:transparent;
+    scrollbar-width:none;
+}
+*::-webkit-scrollbar{display:none}
 
 html,body{
     margin:0;
     width:100%;
     height:100%;
     overflow:hidden;
-    background:#0A0B0E;
-    color:#ECEEF1;
-    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+    color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,system-ui,Arial,sans-serif;
+    font-variant-numeric:tabular-nums;
+    -webkit-font-smoothing:antialiased;
+}
+html{background:var(--bg)}
+body{background:transparent}
+/* мягкий цветной фон, сквозь который «просвечивает» стекло */
+body::before{
+    content:"";
+    position:fixed;
+    inset:-10%;
+    z-index:-1;
+    background:
+        radial-gradient(46% 34% at 12% 8%,var(--blob1),transparent 70%),
+        radial-gradient(40% 32% at 92% 30%,var(--blob2),transparent 70%),
+        radial-gradient(52% 38% at 60% 100%,var(--blob3),transparent 70%),
+        var(--bg);
 }
 
-.num,
-.price,
-.stat-value,
-.coin-symbol,
-.change,
-.signal-price,
-.backtest-summary-value{
-    font-family:ui-monospace,"SF Mono","Roboto Mono","JetBrains Mono",Menlo,Consolas,monospace;
+.num,.price,.stat-value,.coin-symbol,.change,.signal-price,.backtest-summary-value{
     font-variant-numeric:tabular-nums;
 }
+button,input,select{font:inherit}
+button{-webkit-appearance:none;appearance:none}
 
-button,input{font:inherit}
-
+/* ---------- шапка ---------- */
 header{
-    height:64px;
-    padding:6px 12px 8px;
-    background:rgba(8,11,16,.97);
-    border-bottom:1px solid #1C2026;
+    height:var(--hdr);
+    padding:8px 12px 8px;
+    background:linear-gradient(180deg,rgba(6,9,18,.55),rgba(6,9,18,.15));
+    -webkit-backdrop-filter:var(--blur);
+    backdrop-filter:var(--blur);
+    border-bottom:1px solid var(--stroke-soft);
     display:flex;
     flex-direction:column;
     justify-content:center;
-    gap:6px;
+    gap:8px;
     position:relative;
     z-index:20;
 }
-
 .header-inner{
     width:100%;
     display:flex;
@@ -57,428 +153,382 @@ header{
     justify-content:space-between;
     gap:10px;
 }
-
 .logo{
-    font-size:13px;
-    font-weight:900;
-    letter-spacing:.3px;
+    font-size:17px;
+    font-weight:800;
+    letter-spacing:-.3px;
     opacity:0;
     animation:logoIntro .6s ease forwards;
 }
-
 @keyframes logoIntro{
-    0%{
-        opacity:0;
-        transform:scale(.55) translateY(-4px);
-    }
-    60%{
-        opacity:1;
-        transform:scale(1.12);
-    }
-    100%{
-        opacity:1;
-        transform:scale(1);
-    }
+    0%{opacity:0;transform:scale(.7) translateY(-4px)}
+    100%{opacity:1;transform:scale(1)}
 }
-
-.logo span{color:#E8A33D}
-
+.logo span{
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+}
 .header-right{
     display:flex;
     align-items:center;
     gap:8px;
 }
-
+.connection{
+    color:var(--up);
+    font-size:11px;
+    font-weight:600;
+}
+.icon-btn{
+    width:32px;
+    height:32px;
+    border-radius:50%;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text);
+    font-size:15px;
+    line-height:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+    box-shadow:var(--hi);
+    -webkit-backdrop-filter:var(--blur);
+    backdrop-filter:var(--blur);
+}
+.icon-btn:active{background:var(--glass-2)}
 .header-nav{
     width:100%;
     display:flex;
     gap:2px;
-    background:#14161B;
-    border:1px solid #20242B;
-    border-radius:11px;
+    background:rgba(255,255,255,.07);
+    border:1px solid var(--stroke-soft);
+    border-radius:13px;
     padding:3px;
 }
-
 .header-nav .nav-btn{
     flex:1 1 0;
     text-align:center;
 }
-
-.connection{
-    color:#2BC482;
-    font-size:11px;
-}
-
 .nav-btn{
     border:0;
     background:transparent;
-    color:#767C87;
-    border-radius:8px;
+    color:var(--text-2);
+    border-radius:10px;
     padding:7px 10px;
     cursor:pointer;
-    font-size:11px;
+    font-size:12px;
     font-weight:600;
-    transition:background-color .25s ease,color .25s ease;
+    transition:background-color .25s ease,color .25s ease,box-shadow .25s ease;
 }
-
 .nav-btn.active{
-    color:#0A1410;
-    background:#E8A33D;
-    font-weight:800;
+    color:var(--text);
+    background:rgba(255,255,255,.17);
+    box-shadow:var(--hi),0 2px 10px rgba(0,0,0,.28);
+    font-weight:700;
 }
 
 .app{
     width:100%;
-    height:calc(var(--app-vh,100vh) - 64px);
+    height:calc(var(--app-vh,100vh) - var(--hdr));
     overflow:hidden;
 }
-
 .page{
     width:100%;
     height:100%;
     display:none;
 }
-
 .page.active{display:block}
 
+/* ---------- главная ---------- */
 .main-page{
-    padding:12px;
+    padding:8px 12px 10px;
     height:100%;
-}
-
-.api-settings-bar{
-    min-height:26px;
-    margin-bottom:6px;
     display:flex;
-    flex-wrap:wrap;
-    align-items:center;
-    justify-content:space-between;
-    gap:6px 8px;
+    flex-direction:column;
+    min-height:0;
 }
-
+.api-settings-bar{
+    display:flex;
+    align-items:center;
+    gap:8px;
+    margin-bottom:6px;
+}
+.api-status{
+    color:var(--text-3);
+    font-size:10px;
+    padding:4px 10px;
+    border-radius:999px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    cursor:pointer;
+}
+.api-status:empty{display:none}
+.api-status-warn{
+    color:var(--warn);
+    border-color:rgba(255,179,64,.35);
+    background:rgba(255,179,64,.10);
+}
 .settings-btn{
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    border-radius:7px;
-    padding:5px 8px;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text-2);
+    border-radius:999px;
+    padding:5px 10px;
     cursor:pointer;
     font-size:10px;
 }
-
-.settings-btn:hover{
-    color:#E8A33D;
-    border-color:#E8A33D;
-}
-
-.api-status{
-    color:#656B76;
-    font-size:9px;
-}
-
-.api-status-warn{
-    color:#E8A33D;
-}
-
-.main-title{
-    height:42px;
-    display:flex;
-    align-items:center;
-    justify-content:space-between;
-}
-
-.main-title h1{
-    margin:0;
-    font-size:21px;
-}
-
-.main-title p{
-    margin:3px 0 0;
-    color:#767C87;
-    font-size:10px;
-}
-
+.main-title{display:none}
 .cards-grid{
-    height:calc(100% - 42px);
+    flex:1;
+    min-height:0;
     overflow-y:auto;
     -webkit-overflow-scrolling:touch;
     display:grid;
     grid-template-columns:repeat(2,minmax(0,1fr));
     gap:10px;
     align-content:start;
+    padding-bottom:6px;
 }
-
 .card{
     min-width:0;
     min-height:0;
-    background:#14161B;
-    border:1px solid #20242B;
-    border-left-width:3px;
-    border-radius:14px;
+    background:linear-gradient(180deg,rgba(255,255,255,.105),rgba(255,255,255,.045) 40%,rgba(255,255,255,.04));
+    border:1px solid var(--stroke);
+    border-radius:var(--r-card);
+    box-shadow:var(--hi),var(--shadow);
+    -webkit-backdrop-filter:var(--blur);
+    backdrop-filter:var(--blur);
     display:flex;
     flex-direction:column;
 }
-
-.card-crypto{
-    border-left-color:#2BC482;
-}
-
-.card-forex{
-    border-left-color:#E8A33D;
-}
-
+.card-crypto{box-shadow:var(--hi),var(--shadow),inset 0 0 0 1px rgba(48,209,88,.07)}
+.card-forex{box-shadow:var(--hi),var(--shadow),inset 0 0 0 1px rgba(255,179,64,.09)}
 .card-sticky-top{
     position:sticky;
     top:0;
     z-index:6;
-    background:#14161B;
-    border-top-left-radius:14px;
-    border-top-right-radius:14px;
+    background:var(--sheet);
+    -webkit-backdrop-filter:var(--blur);
+    backdrop-filter:var(--blur);
+    border-top-left-radius:var(--r-card);
+    border-top-right-radius:var(--r-card);
+    border-bottom:1px solid var(--stroke-soft);
 }
-
 .card-top{
-    padding:11px;
+    padding:12px;
     min-height:0;
 }
-
 .coin-row{
     display:flex;
     justify-content:space-between;
     align-items:center;
     gap:8px;
 }
-
 .coin-name{
-    font-size:16px;
-    font-weight:900;
+    font-size:19px;
+    font-weight:800;
+    letter-spacing:-.4px;
 }
-
 .star-btn{
     border:0;
     background:none;
-    color:#656B76;
-    font-size:15px;
+    color:var(--text-3);
+    font-size:16px;
     line-height:1;
-    padding:0;
+    padding:0 2px 0 0;
     cursor:pointer;
 }
-
-.star-btn.active{
-    color:#F0C14B;
-}
-
+.star-btn.active{color:#FFD60A}
 .favorites-bar{
     display:flex;
     gap:6px;
     overflow-x:auto;
-    padding:2px 0 6px;
-    margin-bottom:4px;
+    padding:0 0 6px;
 }
-
+.favorites-bar:empty{display:none}
 .favorite-chip{
     flex:0 0 auto;
     display:flex;
     align-items:center;
     gap:6px;
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#ECEEF1;
-    border-radius:16px;
-    padding:5px 7px 5px 11px;
-    font-size:10px;
-    font-weight:700;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text);
+    border-radius:999px;
+    padding:5px 7px 5px 12px;
+    font-size:11px;
+    font-weight:600;
     white-space:nowrap;
 }
-
-.favorite-chip span{
-    cursor:pointer;
-}
-
-.favorite-chip:active{
-    border-color:#F0C14B;
-    color:#F0C14B;
-}
-
+.favorite-chip span{cursor:pointer}
+.favorite-chip:active{border-color:#FFD60A;color:#FFD60A}
 .favorite-chip-remove{
     border:0;
     background:none;
-    color:#656B76;
+    color:var(--text-3);
     font-size:11px;
     line-height:1;
     padding:2px 3px;
     cursor:pointer;
 }
-
-.favorite-chip-remove:active{
-    color:#E5484D;
-}
-
+.favorite-chip-remove:active{color:var(--down)}
 .coin-symbol{
-    color:#767C87;
-    font-size:10px;
+    color:var(--text-3);
+    font-size:11px;
     margin-top:2px;
 }
-
 .market-badge{
     display:inline-block;
-    margin-top:4px;
-    padding:3px 6px;
-    border-radius:5px;
-    font-size:8px;
+    margin-top:5px;
+    padding:3px 8px;
+    border-radius:999px;
+    font-size:9px;
     font-weight:800;
-    background:#122018;
-    color:#2BC482;
+    letter-spacing:.3px;
+    background:rgba(48,209,88,.15);
+    color:var(--up);
 }
-
 .market-badge.forex{
-    background:#1C2026;
-    color:#E8A33D;
+    background:rgba(255,179,64,.16);
+    color:var(--warn);
 }
-
 .source-badge{
     display:inline-block;
-    margin-top:4px;
-    margin-left:5px;
-    font-size:8px;
-    color:#656B76;
+    margin-top:5px;
+    margin-left:6px;
+    font-size:9px;
+    color:var(--text-3);
 }
-
 .source-badge.pocket{
-    color:#F0C14B;
+    color:var(--warn);
     font-weight:700;
 }
-
 .change{
-    padding:5px 7px;
-    border-radius:7px;
-    font-weight:800;
-    font-size:11px;
+    padding:5px 10px;
+    border-radius:999px;
+    font-weight:700;
+    font-size:12px;
 }
-
 .positive{
-    color:#2BC482;
-    background:rgba(0,214,143,.1);
+    color:var(--up);
+    background:rgba(48,209,88,.14);
 }
-
 .negative{
-    color:#E5484D;
-    background:rgba(255,83,109,.1);
+    color:var(--down);
+    background:rgba(255,69,58,.14);
 }
-
 .price{
     margin-top:8px;
-    font-size:23px;
-    font-weight:900;
+    font-size:28px;
+    font-weight:800;
+    letter-spacing:-.8px;
 }
-
 .stats{
     display:grid;
     grid-template-columns:repeat(3,1fr);
-    gap:5px;
+    gap:6px;
     margin-top:8px;
 }
-
 .stat{
-    background:#0A0B0E;
-    border:1px solid #20242B;
-    padding:6px;
-    border-radius:7px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    padding:6px 8px;
+    border-radius:12px;
     min-width:0;
 }
-
 .stat-label{
-    color:#767C87;
-    font-size:8px;
+    color:var(--text-3);
+    font-size:9px;
 }
-
 .stat-value{
-    margin-top:3px;
-    font-size:10px;
+    margin-top:2px;
+    font-size:11px;
     font-weight:700;
     overflow:hidden;
     text-overflow:ellipsis;
     white-space:nowrap;
 }
-
 .controls{
     display:flex;
-    gap:5px;
+    gap:6px;
     margin-top:8px;
 }
-
 .pair-input{
     width:100%;
     min-width:0;
-    background:#0A0B0E;
-    color:white;
-    border:1px solid #262B33;
-    border-radius:7px;
-    padding:7px;
+    background:rgba(0,0,0,.22);
+    color:var(--text);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:8px 10px;
     outline:none;
-    font-size:11px;
+    font-size:12px;
 }
-
-.pair-input:focus{border-color:#E8A33D}
-
+.pair-input:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+}
 .apply-btn{
     border:0;
-    background:#E8A33D;
-    color:#1A1203;
-    border-radius:7px;
-    padding:0 10px;
-    font-weight:900;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:var(--accent-ink);
+    border-radius:12px;
+    padding:0 13px;
+    font-weight:800;
     cursor:pointer;
-    font-size:11px;
+    font-size:12px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);
 }
-
+.apply-btn:active{filter:brightness(.92)}
 .alert-btn{
-    border:1px solid #262B33;
-    background:#0A0B0E;
-    color:#8B9099;
-    border-radius:7px;
-    padding:0 10px;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text-2);
+    border-radius:12px;
+    padding:0 11px;
     cursor:pointer;
-    font-size:13px;
+    font-size:14px;
     flex:0 0 auto;
 }
-
 .alert-btn.has-alert{
-    border-color:#E8A33D;
-    color:#E8A33D;
-    background:#2A2316;
+    border-color:rgba(255,179,64,.55);
+    color:var(--warn);
+    background:rgba(255,179,64,.14);
 }
-
 .alert-toast{
     position:fixed;
-    top:12px;
+    top:14px;
     left:50%;
     transform:translateX(-50%);
     z-index:300;
-    background:#122018;
-    border:1px solid #2BC482;
-    color:#2BC482;
-    padding:11px 16px;
-    border-radius:10px;
+    background:var(--sheet);
+    -webkit-backdrop-filter:var(--blur);
+    backdrop-filter:var(--blur);
+    border:1px solid rgba(48,209,88,.5);
+    color:var(--up);
+    padding:11px 18px;
+    border-radius:999px;
     font-size:12px;
-    font-weight:800;
+    font-weight:700;
     max-width:90vw;
     text-align:center;
+    box-shadow:var(--shadow);
     transition:opacity .3s ease;
     pointer-events:none;
     opacity:0;
     visibility:hidden;
 }
-
 .alert-toast.show{
     opacity:1;
     visibility:visible;
 }
-
 .timeframes{
     display:flex;
     flex-shrink:0;
-    gap:4px;
-    margin-top:6px;
+    gap:5px;
+    margin-top:8px;
     min-height:34px;
     overflow-x:auto;
     overflow-y:visible;
@@ -487,99 +537,89 @@ header{
     position:relative;
     z-index:2;
 }
-
 .timeframe{
     flex:0 0 auto;
     box-sizing:border-box;
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    border-radius:5px;
-    padding:5px 8px;
+    border:1px solid var(--stroke-soft);
+    background:var(--glass-in);
+    color:var(--text-2);
+    border-radius:999px;
+    padding:6px 12px;
     cursor:pointer;
-    font-size:10px;
+    font-size:11px;
+    font-weight:600;
     white-space:nowrap;
-    min-width:30px;
+    min-width:34px;
 }
-
 .timeframe.active{
-    background:#122018;
-    color:#2BC482;
-    border-color:#2BC482;
+    background:var(--accent-soft);
+    color:var(--accent);
+    border-color:var(--accent);
 }
-
 .signal-box{
-    margin-top:7px;
-    padding:8px;
-    border-radius:8px;
-    background:#0A0B0E;
-    border:1px solid #20242B;
+    margin-top:8px;
+    padding:10px 12px;
+    border-radius:var(--r-in);
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
 }
-
 .signal-title{
-    color:#767C87;
-    font-size:8px;
+    color:var(--text-3);
+    font-size:9px;
+    text-transform:uppercase;
+    letter-spacing:.5px;
 }
-
 .signal-main{
     margin-top:2px;
-    font-size:17px;
-    font-weight:900;
+    font-size:22px;
+    font-weight:800;
+    letter-spacing:-.5px;
 }
-
-.signal-buy{color:#2BC482}
-.signal-sell{color:#E5484D}
-.signal-wait{color:#E8A33D}
-
+.signal-buy{color:var(--up)}
+.signal-sell{color:var(--down)}
+.signal-wait{color:var(--warn)}
 .signal-info{
-    color:#8B9099;
-    font-size:9px;
+    color:var(--text-2);
+    font-size:10px;
     margin-top:3px;
+    line-height:1.4;
 }
-
 .signal-factors{
     display:flex;
     flex-wrap:wrap;
-    gap:3px;
-    margin-top:5px;
+    gap:4px;
+    margin-top:7px;
 }
-
 .factor{
-    padding:3px 5px;
-    border-radius:4px;
-    background:#16181D;
-    color:#AEB4BD;
-    font-size:7px;
-}
-
-.factor.good{color:#2BC482}
-.factor.bad{color:#E5484D}
-.factor.neutral{color:#E8A33D}
-
-.error{
-    color:#E5484D;
+    padding:3px 8px;
+    border-radius:999px;
+    background:rgba(255,255,255,.07);
+    color:var(--text-2);
     font-size:9px;
+}
+.factor.good{color:var(--up);background:rgba(48,209,88,.12)}
+.factor.bad{color:var(--down);background:rgba(255,69,58,.12)}
+.factor.neutral{color:var(--warn);background:rgba(255,179,64,.12)}
+.error{
+    color:var(--down);
+    font-size:10px;
     margin-top:4px;
 }
 
-
-/* =========================================================
-   ГРАФИК
-========================================================= */
-
+/* ---------- график (геометрия не менялась) ---------- */
 .chart{
     flex:0 0 260px;
     height:260px;
     width:100%;
-    border-top:1px solid #20242B;
-    background:#0A0B0E;
+    border-top:1px solid var(--stroke-soft);
+    background:#0B0F19;
     overflow:visible;
     position:relative;
     isolation:isolate;
-    border-bottom-left-radius:14px;
-    border-bottom-right-radius:14px;
+    border-bottom-left-radius:var(--r-card);
+    border-bottom-right-radius:var(--r-card);
+    clip-path:inset(0 round 0 0 var(--r-card) var(--r-card));
 }
-
 .chart-widget{
     width:100%;
     height:260px;
@@ -589,17 +629,16 @@ header{
     -webkit-backface-visibility:hidden;
     backface-visibility:hidden;
 }
-
 .chart-symbol-label{
     position:absolute;
-    top:6px;
-    left:8px;
+    top:7px;
+    left:10px;
     z-index:5;
     max-width:60%;
     font-size:10px;
     line-height:1.3;
     font-weight:700;
-    color:#ECEEF1;
+    color:var(--text);
     text-shadow:0 1px 2px rgba(0,0,0,.9);
     letter-spacing:.2px;
     white-space:nowrap;
@@ -611,28 +650,13 @@ header{
     padding:0;
 }
 
-/*
-   Старое правило под TradingView-iframe (мы на нём больше
-   не работаем с момента перехода на Lightweight Charts) тут
-   стояло и форсировало height:100% !important на ЛЮБОМ
-   внутреннем div графика — включая те, что сама библиотека
-   создаёт под отдельные слои (свечи отдельно, полоска времени
-   снизу отдельно). Это ломало её собственный расчёт высоты
-   этих слоёв и отжимало место у шкалы времени. Убрано.
-*/
-
-
-/* =========================================================
-   SIGNALS
-========================================================= */
-
+/* ---------- сигналы и журнал ---------- */
 .signals-page{
-    padding:10px;
+    padding:10px 12px;
     height:100%;
     display:flex;
     flex-direction:column;
 }
-
 .signals-head{
     display:flex;
     align-items:center;
@@ -640,50 +664,44 @@ header{
     gap:8px;
     margin-bottom:8px;
 }
-
 .signals-title{
-    font-size:19px;
-    font-weight:900;
+    font-size:21px;
+    font-weight:800;
+    letter-spacing:-.5px;
 }
-
 .add-monitor{
     border:0;
-    background:#2BC482;
-    color:#0A1410;
-    border-radius:8px;
-    padding:8px 10px;
-    font-weight:900;
-    font-size:10px;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:var(--accent-ink);
+    border-radius:999px;
+    padding:8px 14px;
+    font-weight:800;
+    font-size:11px;
+    box-shadow:0 4px 14px rgba(0,0,0,.25);
 }
-
 .monitor-bar{
     display:flex;
-    gap:5px;
+    gap:6px;
     overflow-x:auto;
-    scrollbar-width:none;
     margin-bottom:8px;
 }
-
-.monitor-bar::-webkit-scrollbar{display:none}
-
 .monitor-chip{
     flex:0 0 auto;
-    padding:6px 8px;
-    background:#14161B;
-    border:1px solid #20242B;
-    border-radius:7px;
-    color:#AEB4BD;
-    font-size:9px;
+    padding:6px 10px;
+    background:var(--glass);
+    border:1px solid var(--stroke);
+    border-radius:999px;
+    color:var(--text);
+    font-size:10px;
+    font-weight:600;
 }
-
 .monitor-chip button{
-    margin-left:5px;
+    margin-left:6px;
     border:0;
     background:none;
-    color:#E5484D;
+    color:var(--down);
     cursor:pointer;
 }
-
 .signals-columns{
     flex:1;
     min-height:0;
@@ -691,238 +709,214 @@ header{
     grid-template-columns:1fr 1fr;
     gap:8px;
 }
-
 .journal-category-tabs{
     display:flex;
-    gap:6px;
+    gap:2px;
     margin-bottom:8px;
+    background:rgba(255,255,255,.07);
+    border:1px solid var(--stroke-soft);
+    border-radius:13px;
+    padding:3px;
 }
-
 .journal-tab{
     flex:1;
-    padding:9px;
-    border-radius:8px;
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    font-weight:800;
+    padding:8px;
+    border-radius:10px;
+    border:0;
+    background:transparent;
+    color:var(--text-2);
+    font-weight:700;
     font-size:12px;
 }
-
 .journal-tab.active{
-    border-color:#2BC482;
-    color:#2BC482;
-    background:#122018;
+    color:var(--text);
+    background:rgba(255,255,255,.17);
+    box-shadow:var(--hi),0 2px 10px rgba(0,0,0,.28);
 }
-
 .journal-pair-list{
     flex:1;
     min-height:0;
     overflow:auto;
 }
-
 .journal-pair-item{
-    background:#14161B;
-    border:1px solid #20242B;
-    border-radius:8px;
-    padding:10px;
-    margin-bottom:6px;
+    background:var(--glass);
+    border:1px solid var(--stroke);
+    border-radius:16px;
+    padding:12px;
+    margin-bottom:7px;
     cursor:pointer;
+    box-shadow:var(--hi);
 }
-
 .journal-pair-name{
-    font-size:13px;
-    font-weight:900;
+    font-size:14px;
+    font-weight:800;
     margin-bottom:4px;
 }
-
 .journal-pair-stats{
-    font-size:10px;
-    color:#8B9099;
+    font-size:11px;
+    color:var(--text-2);
 }
-
 .signal-column{
     min-height:0;
-    background:#0A0B0E;
-    border:1px solid #1C2026;
-    border-radius:10px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:18px;
     overflow:hidden;
     display:flex;
     flex-direction:column;
 }
-
 .column-head{
-    padding:8px;
-    border-bottom:1px solid #1C2026;
+    padding:9px 10px;
+    border-bottom:1px solid var(--stroke-soft);
     font-size:10px;
-    font-weight:900;
-    color:#AEB4BD;
+    font-weight:800;
+    color:var(--text-2);
+    letter-spacing:.3px;
 }
-
 .signal-list{
     flex:1;
     min-height:0;
     overflow:auto;
     padding:6px;
 }
-
 .signal-item{
-    background:#14161B;
-    border:1px solid #20242B;
-    border-radius:8px;
-    padding:8px;
-    margin-bottom:5px;
+    background:var(--glass);
+    border:1px solid var(--stroke-soft);
+    border-radius:14px;
+    padding:9px;
+    margin-bottom:6px;
     position:relative;
+    box-shadow:var(--hi);
 }
-
 .trade-menu-btn{
     background:none;
     border:none;
-    color:#828893;
+    color:var(--text-3);
     font-size:16px;
     line-height:1;
     padding:2px 8px;
     cursor:pointer;
 }
-
 .trade-menu-actions{
     display:flex;
     flex-direction:column;
     gap:6px;
     margin-top:9px;
 }
-
 .trade-menu-actions button{
-    padding:11px;
-    border-radius:7px;
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#ECEEF1;
+    padding:12px;
+    border-radius:14px;
+    border:1px solid var(--stroke-soft);
+    background:var(--glass-in);
+    color:var(--text);
     font-size:13px;
     text-align:left;
 }
-
 .trade-menu-actions button.danger{
-    color:#E5484D;
-    border-color:#2A1517;
+    color:var(--down);
+    border-color:rgba(255,69,58,.3);
 }
-
 .signal-item-top{
     display:flex;
     justify-content:space-between;
     align-items:center;
     gap:5px;
 }
-
 .signal-item-right{
     display:flex;
     align-items:center;
     gap:4px;
 }
-
 .signal-pair{
-    font-size:11px;
-    font-weight:900;
-}
-
-.signal-direction{
-    font-size:9px;
-    font-weight:900;
-}
-
-.signal-direction.buy{color:#2BC482}
-.signal-direction.sell{color:#E5484D}
-.signal-direction.flat{color:#E8A33D}
-
-.signal-price{
-    margin-top:5px;
-    font-size:11px;
+    font-size:12px;
     font-weight:800;
 }
-
+.signal-direction{
+    font-size:10px;
+    font-weight:800;
+}
+.signal-direction.buy{color:var(--up)}
+.signal-direction.sell{color:var(--down)}
+.signal-direction.flat{color:var(--warn)}
+.signal-price{
+    margin-top:5px;
+    font-size:12px;
+    font-weight:700;
+}
 .trade-spark{
     width:100%;
     height:22px;
     margin-top:5px;
     display:block;
 }
-
 .signal-meta{
     margin-top:4px;
-    color:#828893;
-    font-size:8px;
+    color:var(--text-3);
+    font-size:9px;
     display:flex;
     justify-content:space-between;
     gap:5px;
 }
-
 .progress{
     margin-top:6px;
     height:4px;
-    background:#1A1D23;
+    background:rgba(255,255,255,.10);
     border-radius:10px;
     overflow:hidden;
 }
-
 .progress-inner{
     height:100%;
-    background:#2BC482;
+    background:var(--up);
     width:0;
 }
-
 .result{
     margin-top:5px;
-    font-size:10px;
-    font-weight:900;
+    font-size:11px;
+    font-weight:800;
 }
-
-.result.win{color:#2BC482}
-.result.loss{color:#E5484D}
-.result.flat{color:#E8A33D}
-
+.result.win{color:var(--up)}
+.result.loss{color:var(--down)}
+.result.flat{color:var(--warn)}
 .stats-line{
-    margin-top:7px;
-    padding:6px 8px;
-    background:#14161B;
-    border:1px solid #20242B;
-    border-radius:7px;
+    margin-top:6px;
+    margin-bottom:8px;
+    padding:8px 10px;
+    background:var(--glass);
+    border:1px solid var(--stroke-soft);
+    border-radius:14px;
     display:flex;
     flex-wrap:wrap;
     align-items:center;
     justify-content:space-between;
     gap:6px;
-    font-size:8px;
-    color:#8B9099;
+    font-size:10px;
+    color:var(--text-2);
+    box-shadow:var(--hi);
 }
-
 .factor-stats-btn{
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    border-radius:6px;
-    padding:4px 7px;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text-2);
+    border-radius:999px;
+    padding:5px 10px;
     cursor:pointer;
-    font-size:8px;
+    font-size:10px;
     white-space:nowrap;
 }
-
-.factor-stats-btn:hover{
-    color:#E8A33D;
-    border-color:#E8A33D;
+.factor-stats-btn:active{
+    color:var(--accent);
+    border-color:var(--accent);
 }
-
 .journal-pair-factors-btn{
     display:block;
     width:100%;
     margin-top:8px;
     text-align:center;
 }
-
 .journal-pair-columns{
     height:50vh;
     margin-top:10px;
 }
-
 .factor-stats-body{
     max-height:65vh;
     overflow-y:auto;
@@ -930,412 +924,465 @@ header{
     flex-direction:column;
     gap:6px;
 }
-
 .factor-stat-item{
     display:flex;
     align-items:center;
     justify-content:space-between;
     gap:8px;
-    background:#0A0B0E;
-    border:1px solid #20242B;
-    border-radius:7px;
-    padding:7px 9px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:8px 10px;
 }
-
 .factor-stat-name{
-    font-size:10px;
-    color:#ECEEF1;
+    font-size:11px;
+    color:var(--text);
     min-width:0;
     overflow:hidden;
     text-overflow:ellipsis;
     white-space:nowrap;
 }
-
 .factor-stat-nums{
-    font-size:9px;
-    color:#8B9099;
+    font-size:10px;
+    color:var(--text-2);
     flex:0 0 auto;
     text-align:right;
 }
-
-.factor-stat-good .factor-stat-nums{color:#2BC482}
-.factor-stat-bad .factor-stat-nums{color:#E5484D}
-
+.factor-stat-good .factor-stat-nums{color:var(--up)}
+.factor-stat-bad .factor-stat-nums{color:var(--down)}
 .strategy-option{
     display:flex;
     flex-direction:column;
     gap:3px;
     text-align:left;
-    background:#0A0B0E;
-    border:1px solid #242830;
-    border-radius:9px;
+    color:var(--text);
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:14px;
     padding:10px 12px;
     cursor:pointer;
 }
-
 .strategy-option.active{
-    border-color:#E8A33D;
-    background:#2A2316;
+    border-color:var(--accent);
+    background:var(--accent-soft);
 }
-
 .strategy-option-name{
-    font-size:12px;
-    font-weight:800;
-    color:#ECEEF1;
+    font-size:13px;
+    font-weight:700;
+    color:var(--text);
 }
-
 .strategy-option.active .strategy-option-name{
-    color:#E8A33D;
+    color:var(--accent);
 }
-
 .strategy-option-desc{
-    font-size:9px;
-    color:#8B9099;
+    font-size:10px;
+    color:var(--text-2);
     line-height:1.4;
 }
-
 .factor-stats-section-title{
     font-size:10px;
-    font-weight:900;
-    color:#767C87;
+    font-weight:800;
+    color:var(--text-3);
     text-transform:uppercase;
-    letter-spacing:.4px;
+    letter-spacing:.5px;
     margin:10px 0 2px;
 }
-
-.factor-stats-section-title:first-child{
-    margin-top:0;
-}
-
+.factor-stats-section-title:first-child{margin-top:0}
 .empty{
-    color:#656B76;
+    color:var(--text-3);
     text-align:center;
     padding:20px 5px;
-    font-size:9px;
+    font-size:11px;
 }
-
 .rec-reason{
-    color:#8B9099;
-    font-size:10px;
+    color:var(--text-2);
+    font-size:11px;
     line-height:1.5;
     padding:6px 4px 14px;
 }
 
-
-/* =========================================================
-   MODAL
-========================================================= */
-
+/* ---------- окна = листы снизу ---------- */
 .modal{
     position:fixed;
     inset:0;
-    background:rgba(0,0,0,.72);
+    background:rgba(2,4,10,.45);
+    -webkit-backdrop-filter:blur(6px);
+    backdrop-filter:blur(6px);
     z-index:100;
     display:none;
-    align-items:center;
+    align-items:flex-end;
     justify-content:center;
-    padding:26px 18px;
+    padding:0;
 }
-
 .modal.open{display:flex}
-
 .modal-nested{z-index:200}
-
 .modal-box{
-    width:min(340px,100%);
-    background:#14161B;
-    border:1px solid #242830;
-    border-radius:16px;
-    padding:14px;
-    box-shadow:0 12px 40px rgba(0,0,0,.5);
+    width:min(560px,100%);
+    max-height:92%;
+    overflow-y:auto;
+    background:var(--sheet);
+    -webkit-backdrop-filter:blur(34px) saturate(180%);
+    backdrop-filter:blur(34px) saturate(180%);
+    border:1px solid var(--stroke);
+    border-bottom:0;
+    border-radius:28px 28px 0 0;
+    padding:10px 16px max(16px,env(safe-area-inset-bottom));
+    box-shadow:var(--hi),0 -10px 40px rgba(0,0,0,.45);
     position:relative;
+    animation:sheetUp .28s cubic-bezier(.2,.85,.25,1);
 }
-
+html.no-glass .modal-box{-webkit-backdrop-filter:none;backdrop-filter:none}
+.modal-box::before{
+    content:"";
+    display:block;
+    width:38px;
+    height:5px;
+    border-radius:3px;
+    background:rgba(255,255,255,.28);
+    margin:0 auto 12px;
+}
+@keyframes sheetUp{
+    from{transform:translateY(46px);opacity:0}
+    to{transform:none;opacity:1}
+}
+@media(min-width:700px){
+    .modal{align-items:center}
+    .modal-box{
+        border-radius:28px;
+        border-bottom:1px solid var(--stroke);
+        max-height:88%;
+    }
+}
 .modal-title{
-    font-size:16px;
-    font-weight:900;
-    margin-bottom:10px;
+    font-size:19px;
+    font-weight:800;
+    letter-spacing:-.4px;
+    margin:0 36px 10px 0;
 }
-
 .modal-input{
     width:100%;
-    background:#0A0B0E;
-    color:#ECEEF1;
-    border:1px solid #262B33;
-    border-radius:8px;
-    padding:10px;
+    background:rgba(0,0,0,.24);
+    color:var(--text);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:11px 12px;
     outline:none;
+    font-size:13px;
 }
-
+.modal-input:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+}
+select.modal-input option{background:#161A2B;color:#F4F6FB}
 .tf-select{
     display:flex;
     flex-wrap:wrap;
-    gap:5px;
-    margin-top:9px;
+    gap:6px;
+    margin-top:10px;
 }
-
-.tf-option{
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    border-radius:6px;
-    padding:6px 8px;
-    font-size:9px;
-}
-
-.tf-option.active{
-    border-color:#E8A33D;
-    color:#E8A33D;
-    background:#2A2316;
-}
-
+.tf-option,
 .backtest-tf-option{
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    border-radius:6px;
-    padding:6px 8px;
-    font-size:9px;
+    border:1px solid var(--stroke-soft);
+    background:var(--glass-in);
+    color:var(--text-2);
+    border-radius:999px;
+    padding:7px 12px;
+    font-size:11px;
+    font-weight:600;
 }
-
+.tf-option.active,
 .backtest-tf-option.active{
-    border-color:#E8A33D;
-    color:#E8A33D;
-    background:#2A2316;
+    border-color:var(--accent);
+    color:var(--accent);
+    background:var(--accent-soft);
 }
-
 .backtest-summary{
     display:flex;
     flex-wrap:wrap;
     gap:6px;
     margin-bottom:8px;
 }
-
 .backtest-summary-item{
     flex:1 1 30%;
-    background:#0A0B0E;
-    border:1px solid #20242B;
-    border-radius:7px;
-    padding:8px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:14px;
+    padding:9px;
     text-align:center;
 }
-
 .backtest-summary-value{
-    font-size:15px;
-    font-weight:900;
+    font-size:17px;
+    font-weight:800;
 }
-
 .backtest-summary-label{
-    font-size:8px;
-    color:#8B9099;
+    font-size:9px;
+    color:var(--text-2);
     margin-top:2px;
 }
-
 .modal-actions{
     display:flex;
-    gap:6px;
-    margin-top:12px;
+    gap:8px;
+    margin-top:14px;
 }
-
 .modal-actions button{
     flex:1;
-    padding:9px;
-    border-radius:7px;
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#AEB4BD;
+    padding:12px;
+    border-radius:14px;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text);
+    font-weight:600;
+    font-size:13px;
 }
-
 .modal-actions .save{
-    background:#E8A33D;
-    color:#1A1203;
+    background:linear-gradient(135deg,var(--accent),var(--accent-2));
+    color:var(--accent-ink);
     border:0;
-    font-weight:900;
+    font-weight:800;
 }
-
 .api-settings-box{
-    max-height:78vh;
+    max-height:92%;
     overflow-y:auto;
     position:relative;
 }
-
 .cs-tabs{
     display:flex;
-    gap:4px;
-    background:#0A0B0E;
-    border:1px solid #242830;
-    border-radius:9px;
+    gap:2px;
+    background:rgba(255,255,255,.07);
+    border:1px solid var(--stroke-soft);
+    border-radius:13px;
     padding:3px;
-    margin:8px 0 4px;
+    margin:6px 0 8px;
 }
-
 .cs-tab-btn{
     flex:1;
     border:0;
     background:transparent;
-    color:#767C87;
-    border-radius:7px;
-    padding:7px 4px;
-    font-size:10px;
-    font-weight:700;
+    color:var(--text-2);
+    border-radius:10px;
+    padding:8px 4px;
+    font-size:12px;
+    font-weight:600;
     cursor:pointer;
 }
-
 .cs-tab-btn.active{
-    background:#E8A33D;
-    color:#1A1203;
+    background:rgba(255,255,255,.17);
+    color:var(--text);
+    box-shadow:var(--hi),0 2px 10px rgba(0,0,0,.28);
+    font-weight:700;
 }
-
 .cs-tab-content{
-    max-height:48vh;
+    max-height:56vh;
     overflow-y:auto;
+    padding-top:6px;
 }
-
 .cs-color-row{
     display:flex;
     align-items:center;
     justify-content:space-between;
-    background:#0A0B0E;
-    border:1px solid #1e2530;
-    border-radius:8px;
-    padding:8px 10px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:8px 12px;
+    font-size:12px;
 }
-
 .cs-color-row input[type="color"]{
-    width:36px;
+    width:40px;
     height:28px;
-    border:1px solid #242830;
-    border-radius:6px;
+    border:1px solid var(--stroke);
+    border-radius:8px;
     background:none;
     padding:0;
 }
-
 .modal-close-x{
     position:absolute;
-    top:10px;
-    right:10px;
-    width:26px;
-    height:26px;
-    border-radius:8px;
-    border:1px solid #242830;
-    background:#0A0B0E;
-    color:#8B9099;
-    font-size:14px;
+    top:12px;
+    right:14px;
+    width:30px;
+    height:30px;
+    border-radius:50%;
+    border:0;
+    background:rgba(255,255,255,.14);
+    color:var(--text-2);
+    font-size:13px;
     line-height:1;
     cursor:pointer;
     display:flex;
     align-items:center;
     justify-content:center;
+    z-index:3;
 }
-
-.api-service-block{
-    margin-top:12px;
-}
-
-.api-service-block:first-of-type{
-    margin-top:2px;
-}
-
+.api-service-block{margin-top:12px}
+.api-service-block:first-of-type{margin-top:2px}
 .api-service-title{
-    font-size:12px;
-    font-weight:900;
+    font-size:13px;
+    font-weight:800;
     margin-bottom:6px;
 }
-
 .api-service-title span{
-    color:#767C87;
+    color:var(--text-3);
     font-weight:400;
     font-size:10px;
 }
-
 .api-key-input-row{
     display:flex;
-    gap:5px;
+    gap:6px;
 }
-
-.api-key-input-row .apply-btn{
-    padding:0 14px;
-}
-
+.api-key-input-row .apply-btn{padding:0 16px}
 .api-key-list{
     margin-top:7px;
     display:flex;
     flex-direction:column;
-    gap:5px;
+    gap:6px;
 }
-
 .api-key-item{
     display:flex;
     align-items:center;
     justify-content:space-between;
     gap:8px;
-    background:#0A0B0E;
-    border:1px solid #20242B;
-    border-radius:7px;
-    padding:7px 8px;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:8px 10px;
 }
-
 .api-key-info{
     display:flex;
     flex-direction:column;
     gap:2px;
     min-width:0;
 }
-
 .api-key-value{
-    font-size:11px;
+    font-size:12px;
     font-weight:700;
-    font-family:monospace;
+    font-family:ui-monospace,Menlo,Consolas,monospace;
 }
-
 .api-key-status{
-    font-size:8px;
-    color:#8B9099;
+    font-size:10px;
+    color:var(--text-2);
 }
-
 .api-key-remove{
     border:0;
     background:none;
-    color:#E5484D;
+    color:var(--down);
     cursor:pointer;
-    font-size:13px;
+    font-size:14px;
     flex:0 0 auto;
 }
-
 .api-settings-note{
     margin-top:12px;
-    color:#767C87;
+    color:var(--text-3);
+    font-size:10px;
+    line-height:1.45;
+}
+.api-settings-note code{
+    color:var(--text-2);
+    background:rgba(255,255,255,.08);
+    padding:1px 4px;
+    border-radius:4px;
+}
+.po-log{
+    max-height:150px;
+    overflow:auto;
+    background:rgba(0,0,0,.35);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:8px;
     font-size:9px;
     line-height:1.4;
+    color:var(--text-2);
+    white-space:pre-wrap;
+    word-break:break-all;
+    user-select:text;
 }
+.mini-btn{
+    padding:7px 11px !important;
+    font-size:11px !important;
+    border-radius:999px !important;
+}
+.theme-row{
+    display:flex;
+    gap:8px;
+    margin-top:4px;
+}
+.theme-chip{
+    flex:1;
+    border:1px solid var(--stroke-soft);
+    background:var(--glass-in);
+    color:var(--text-2);
+    border-radius:14px;
+    padding:10px 6px;
+    font-size:11px;
+    font-weight:600;
+    cursor:pointer;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:6px;
+}
+.theme-chip i{
+    width:30px;
+    height:30px;
+    border-radius:50%;
+    display:block;
+    border:1px solid var(--stroke);
+}
+.theme-chip[data-t="aurora"] i{background:linear-gradient(135deg,#5468FF,#B056FF 60%,#14C8AA)}
+.theme-chip[data-t="graphite"] i{background:linear-gradient(135deg,#FFB340,#3A3F4B 70%)}
+.theme-chip[data-t="ocean"] i{background:linear-gradient(135deg,#06BED7,#286EFF 60%,#14D296)}
+.theme-chip.active{
+    border-color:var(--accent);
+    color:var(--text);
+    background:var(--accent-soft);
+}
+.switch-row{
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    background:var(--glass-in);
+    border:1px solid var(--stroke-soft);
+    border-radius:12px;
+    padding:10px 12px;
+    margin-top:8px;
+    font-size:12px;
+    cursor:pointer;
+}
+.switch{
+    width:44px;
+    height:26px;
+    border-radius:999px;
+    background:rgba(255,255,255,.18);
+    position:relative;
+    transition:background .2s;
+}
+.switch::after{
+    content:"";
+    position:absolute;
+    top:3px;
+    left:3px;
+    width:20px;
+    height:20px;
+    border-radius:50%;
+    background:#fff;
+    box-shadow:0 2px 6px rgba(0,0,0,.4);
+    transition:transform .2s;
+}
+.switch.on{background:var(--up)}
+.switch.on::after{transform:translateX(18px)}
 
-
-/* =========================================================
-   MOBILE
-========================================================= */
-
+/* ---------- телефон ---------- */
 @media(max-width:700px){
-
     .cards-grid{
         grid-template-columns:1fr;
     }
-
     .cards-grid .card:nth-child(n+2){
         display:none;
     }
-
     .signals-columns{
         grid-template-columns:1fr 1fr;
     }
-
-    .price{
-        font-size:20px;
-    }
-
     .chart{
         min-height:300px;
     }
-
     .chart-widget > div,
     .chart iframe{
         min-height:300px;
@@ -1355,8 +1402,9 @@ header{
 Crypto<span>Scr</span>
 </div>
 
-<div class="connection" id="connection">
-● Подключение...
+<div class="header-right">
+<div class="connection" id="connection">● Подключение...</div>
+<button class="icon-btn" onclick="openChartSettingsModal()" aria-label="Настройки">⚙</button>
 </div>
 
 </div>
@@ -1398,24 +1446,7 @@ id="mainPage">
 <div class="main-page">
 
 <div class="api-settings-bar">
-
-<button
-class="settings-btn"
-onclick="openApiSettingsModal()">
-⚙ Настройки API
-</button>
-
-<button
-class="settings-btn"
-onclick="openChartSettingsModal()">
-🎨 Настройки графика
-</button>
-
-<span
-class="api-status"
-id="apiStatusBadge">
-</span>
-
+<span class="api-status" id="apiStatusBadge" onclick="openApiSettingsModal()"></span>
 </div>
 
 
@@ -1756,16 +1787,114 @@ class="alert-toast">
 
 <div
 class="modal"
-id="apiSettingsModal">
+id="factorStatsModal">
 
 <div class="modal-box api-settings-box">
 
 
-<button class="modal-close-x" onclick="closeApiSettingsModal()">✕</button>
+<button class="modal-close-x" onclick="closeFactorStatsModal()">✕</button>
 <div class="modal-title">
-⚙ Настройки API
+📊 Статистика по факторам
 </div>
 
+<div
+id="factorStatsBody"
+class="factor-stats-body">
+</div>
+
+<div class="modal-actions">
+
+<button onclick="closeFactorStatsModal()">
+Закрыть
+</button>
+
+</div>
+
+</div>
+
+</div>
+
+
+<div
+class="modal"
+id="chartSettingsModal">
+
+<div class="modal-box api-settings-box">
+
+
+<button class="modal-close-x" onclick="closeChartSettingsModal()">✕</button>
+<div class="modal-title">
+Настройки
+</div>
+
+<div class="cs-tabs">
+
+<button class="cs-tab-btn active" id="csTabBtn-analysis" onclick="showChartSettingsTab('analysis')">Анализ</button>
+<button class="cs-tab-btn" id="csTabBtn-markers" onclick="showChartSettingsTab('markers')">Метки</button>
+<button class="cs-tab-btn" id="csTabBtn-appearance" onclick="showChartSettingsTab('appearance')">Вид</button>
+<button class="cs-tab-btn" id="csTabBtn-api" onclick="showChartSettingsTab('api')">Ключи</button>
+
+</div>
+
+
+<div id="csTab-analysis" class="cs-tab-content">
+
+<div class="api-settings-note">
+Можно выбрать несколько: score усредняется, факторы объединяются.
+Хотя бы одна остаётся включённой. Действует везде: «Графики», «Сигналы»
+и бэктест.
+</div>
+
+<div
+id="strategyList"
+style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
+</div>
+
+</div>
+
+
+<div id="csTab-markers" class="cs-tab-content" style="display:none;">
+
+<div class="api-settings-note">
+Что рисовать поверх свечей. Зоны — короткие отрезки от места
+появления: ордер-блок зелёный/красный, протестированный — янтарный,
+FVG — синий, ликвидность — жёлтая. Если включить всё сразу,
+подписи налезут друг на друга: лучше по 2–3 метки.
+</div>
+
+<div id="smcMarkerList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
+
+</div>
+
+
+<div id="csTab-appearance" class="cs-tab-content" style="display:none;">
+<div class="api-service-title">Тема</div>
+<div class="theme-row" id="themeRow">
+<button class="theme-chip" data-t="aurora" onclick="setUiTheme('aurora')"><i></i>Аврора</button>
+<button class="theme-chip" data-t="graphite" onclick="setUiTheme('graphite')"><i></i>Графит</button>
+<button class="theme-chip" data-t="ocean" onclick="setUiTheme('ocean')"><i></i>Океан</button>
+</div>
+<div class="switch-row" onclick="toggleUiGlass()">
+<span>Эффект стекла (размытие)</span>
+<span class="switch" id="glassSwitch"></span>
+</div>
+<div class="api-service-title" style="margin-top:16px;">Цвета графика</div>
+
+<div class="api-settings-note" style="margin-bottom:8px;">
+Цвета свечей и фона графика — любые, через стандартный
+выбор цвета телефона.
+</div>
+
+<div id="chartColorList" style="display:flex;flex-direction:column;gap:8px;"></div>
+
+<button class="apply-btn" style="width:100%;margin-top:10px;padding:9px;" onclick="resetChartColors()">
+↺ Сбросить цвета по умолчанию
+</button>
+
+</div>
+
+
+<div id="csTab-api" class="cs-tab-content" style="display:none;">
 <div class="api-service-block">
 
 <div class="api-service-title">
@@ -1867,21 +1996,21 @@ style="margin-top:8px;">
 
 <div
 id="pocketStatus"
-style="margin-top:6px;font-size:10px;line-height:1.4;color:#8B9099;">
+style="margin-top:6px;font-size:11px;line-height:1.4;color:var(--text-2);">
 </div>
 
 <div
 id="pocketInfo"
-style="margin-top:4px;font-size:9px;line-height:1.5;color:#767C87;">
+style="margin-top:4px;font-size:10px;line-height:1.5;color:var(--text-3);">
 </div>
 
 <div
 id="pocketActions"
 style="display:none;gap:6px;margin-top:8px;flex-wrap:wrap;">
 
-<button class="apply-btn" style="padding:6px 10px;font-size:10px;" onclick="retryPocketOption()">↻ Переподключить</button>
-<button class="apply-btn" style="padding:6px 10px;font-size:10px;" onclick="poCheckMyIp()">🌐 Мой IP</button>
-<button class="apply-btn" style="padding:6px 10px;font-size:10px;" onclick="togglePocketLog()">📋 Журнал</button>
+<button class="apply-btn mini-btn" onclick="retryPocketOption()">↻ Переподключить</button>
+<button class="apply-btn mini-btn" onclick="poCheckMyIp()">🌐 Мой IP</button>
+<button class="apply-btn mini-btn" onclick="togglePocketLog()">📋 Журнал</button>
 
 </div>
 
@@ -1889,11 +2018,9 @@ style="display:none;gap:6px;margin-top:8px;flex-wrap:wrap;">
 id="pocketLogBox"
 style="display:none;margin-top:6px;">
 
-<pre
-id="pocketLogPre"
-style="max-height:150px;overflow:auto;background:#0A0B0E;border:1px solid #20242B;border-radius:8px;padding:6px;font-size:8px;line-height:1.4;color:#8B9099;white-space:pre-wrap;word-break:break-all;user-select:text;"></pre>
+<pre id="pocketLogPre" class="po-log"></pre>
 
-<button class="apply-btn" style="margin-top:6px;padding:6px 10px;font-size:10px;" onclick="copyPocketLog()">Копировать журнал</button>
+<button class="apply-btn mini-btn" style="margin-top:6px;" onclick="copyPocketLog()">Копировать журнал</button>
 
 </div>
 
@@ -1907,128 +2034,13 @@ style="max-height:150px;overflow:auto;background:#0A0B0E;border:1px solid #20242
 </div>
 
 
-<div class="modal-actions">
-
-<button onclick="closeApiSettingsModal()">
-Закрыть
-</button>
-
 </div>
-
+<div class="modal-actions" id="csActions">
+<button onclick="closeChartSettingsModal()">Отмена</button>
+<button class="save" onclick="applyChartSettings()">✓ Применить</button>
 </div>
-
-</div>
-
-
-<div
-class="modal"
-id="factorStatsModal">
-
-<div class="modal-box api-settings-box">
-
-
-<button class="modal-close-x" onclick="closeFactorStatsModal()">✕</button>
-<div class="modal-title">
-📊 Статистика по факторам
-</div>
-
-<div
-id="factorStatsBody"
-class="factor-stats-body">
-</div>
-
-<div class="modal-actions">
-
-<button onclick="closeFactorStatsModal()">
-Закрыть
-</button>
-
-</div>
-
-</div>
-
-</div>
-
-
-<div
-class="modal"
-id="chartSettingsModal">
-
-<div class="modal-box api-settings-box">
-
-
-<button class="modal-close-x" onclick="closeChartSettingsModal()">✕</button>
-<div class="modal-title">
-🎨 Настройки графика
-</div>
-
-<div class="cs-tabs">
-
-<button class="cs-tab-btn active" id="csTabBtn-analysis" onclick="showChartSettingsTab('analysis')">Анализ</button>
-<button class="cs-tab-btn" id="csTabBtn-markers" onclick="showChartSettingsTab('markers')">SMC-метки</button>
-<button class="cs-tab-btn" id="csTabBtn-appearance" onclick="showChartSettingsTab('appearance')">Вид</button>
-
-</div>
-
-
-<div id="csTab-analysis" class="cs-tab-content">
-
-<div class="api-settings-note">
-Можно выбрать несколько: score усредняется, факторы объединяются.
-Хотя бы одна остаётся включённой. Действует везде: «Графики», «Сигналы»
-и бэктест.
-</div>
-
-<div
-id="strategyList"
-style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
-</div>
-
-</div>
-
-
-<div id="csTab-markers" class="cs-tab-content" style="display:none;">
-
-<div class="api-settings-note">
-Что рисовать поверх свечей. Зоны — короткие отрезки от места
-появления: ордер-блок зелёный/красный, протестированный — янтарный,
-FVG — синий, ликвидность — жёлтая. Если включить всё сразу,
-подписи налезут друг на друга: лучше по 2–3 метки.
-</div>
-
-<div id="smcMarkerList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
-
-</div>
-
-
-<div id="csTab-appearance" class="cs-tab-content" style="display:none;">
-
-<div class="api-settings-note" style="margin-bottom:8px;">
-Цвета свечей и фона графика — любые, через стандартный
-выбор цвета телефона.
-</div>
-
-<div id="chartColorList" style="display:flex;flex-direction:column;gap:8px;"></div>
-
-<button class="apply-btn" style="width:100%;margin-top:10px;padding:9px;" onclick="resetChartColors()">
-↺ Сбросить цвета по умолчанию
-</button>
-
-</div>
-
-
-<div class="modal-actions">
-
-<button onclick="closeChartSettingsModal()">
-Отмена
-</button>
-
-<button
-class="save"
-onclick="applyChartSettings()">
-✓ Применить
-</button>
-
+<div class="modal-actions" id="csActionsApi" style="display:none;">
+<button class="save" onclick="closeChartSettingsModal()">Готово</button>
 </div>
 
 </div>
@@ -2902,15 +2914,10 @@ badge.textContent=
 
 function openApiSettingsModal(){
 
-renderApiKeyList("finnhub");
-renderApiKeyList("twelvedata");
-renderPocketStatus();
-
-document
-.getElementById("apiSettingsModal")
-.classList.add("open");
+openChartSettingsModal("api");
 
 }
+
 
 
 
@@ -2924,11 +2931,10 @@ document
 
 function closeApiSettingsModal(){
 
-document
-.getElementById("apiSettingsModal")
-.classList.remove("open");
+closeChartSettingsModal();
 
 }
+
 
 
 /*
@@ -2948,7 +2954,7 @@ recoverExpiredKeys("twelvedata");
 updateApiStatusBadge();
 
 const modal=
-document.getElementById("apiSettingsModal");
+document.getElementById("chartSettingsModal");
 
 if(modal && modal.classList.contains("open")){
 
@@ -3519,7 +3525,7 @@ connection.textContent=
 "● Forex режим";
 
 connection.style.color=
-"#E8A33D";
+"#FFB340";
 
 return;
 
@@ -3544,7 +3550,7 @@ connection.textContent=
 "● Binance: онлайн";
 
 connection.style.color=
-"#2BC482";
+"#30D158";
 
 };
 
@@ -3599,7 +3605,7 @@ connection.textContent=
 "● Binance: ошибка";
 
 connection.style.color=
-"#E5484D";
+"#FF453A";
 
 };
 
@@ -3610,7 +3616,7 @@ connection.textContent=
 "● Переподключение...";
 
 connection.style.color=
-"#E8A33D";
+"#FFB340";
 
 
 setTimeout(
@@ -6417,24 +6423,24 @@ const st=client?client.state:"idle";
 
 if(st==="ready" && client.authConfirmed){
 
-return{icon:"🟢",short:"подключено"+(poPairs.length?" · пар: "+poPairs.length:""),color:"#2BC482"};
+return{icon:"🟢",short:"подключено"+(poPairs.length?" · пар: "+poPairs.length:""),color:"#30D158"};
 
 }
 
 if(st==="ready")
-return{icon:"🟡",short:"без подтверждения",color:"#E8A33D"};
+return{icon:"🟡",short:"без подтверждения",color:"#FFB340"};
 
 if(st==="connecting" || st==="handshake" || st==="authing")
-return{icon:"🟠",short:"подключаюсь…",color:"#E8A33D"};
+return{icon:"🟠",short:"подключаюсь…",color:"#FFB340"};
 
 if(st==="rejected")
-return{icon:"🔴",short:"SSID отклонён",color:"#E5484D"};
+return{icon:"🔴",short:"SSID отклонён",color:"#FF453A"};
 
 if(st==="badssid")
-return{icon:"🔴",short:"SSID повреждён",color:"#E5484D"};
+return{icon:"🔴",short:"SSID повреждён",color:"#FF453A"};
 
 if(st==="failed")
-return{icon:"🔴",short:"нет связи",color:"#E5484D"};
+return{icon:"🔴",short:"нет связи",color:"#FF453A"};
 
 return{icon:"⚪",short:"не подключено",color:"#8B9099"};
 
@@ -6565,7 +6571,7 @@ const parsed=poParseSSID(value);
 if(!parsed.ok){
 
 status.textContent="Не сохранено: "+parsed.error;
-status.style.color="#E5484D";
+status.style.color="#FF453A";
 
 return;
 
@@ -6625,7 +6631,7 @@ poMyIp="";
 if(status){
 
 status.textContent="Не удалось определить IP (нет интернета или сервис недоступен)";
-status.style.color="#E8A33D";
+status.style.color="#FFB340";
 
 }
 
@@ -6692,7 +6698,7 @@ const status=document.getElementById("pocketStatus");
 if(status){
 
 status.textContent="Журнал скопирован (SSID в нём не хранится)";
-status.style.color="#2BC482";
+status.style.color="#30D158";
 
 }
 
@@ -9380,7 +9386,7 @@ loadSignal(index);
 
 function showChartSettingsTab(name){
 
-["analysis","markers","appearance"].forEach(t=>{
+["analysis","markers","appearance","api"].forEach(t=>{
 
 const content=
 document.getElementById("csTab-"+t);
@@ -9397,22 +9403,93 @@ btn.classList.toggle("active",t===name);
 
 });
 
+/* у вкладки «Ключи» нет «Применить» — ключи сохраняются сразу */
+
+const main=document.getElementById("csActions");
+const api=document.getElementById("csActionsApi");
+
+if(main)
+main.style.display=name==="api"?"none":"flex";
+
+if(api)
+api.style.display=name==="api"?"flex":"none";
+
 }
 
 
-function openChartSettingsModal(){
+
+/* ---------- внешний вид: тема и стекло ---------- */
+
+const UI_THEME_KEY="cryptoScreenTheme";
+const UI_GLASS_KEY="cryptoScreenGlass";
+
+function applyUiTheme(){
+
+const d=document.documentElement;
+
+d.setAttribute("data-theme",localStorage.getItem(UI_THEME_KEY)||"aurora");
+
+d.classList.toggle("no-glass",localStorage.getItem(UI_GLASS_KEY)==="off");
+
+}
+
+function setUiTheme(name){
+
+localStorage.setItem(UI_THEME_KEY,name);
+
+applyUiTheme();
+
+renderThemeControls();
+
+}
+
+function toggleUiGlass(){
+
+const off=localStorage.getItem(UI_GLASS_KEY)==="off";
+
+localStorage.setItem(UI_GLASS_KEY,off?"on":"off");
+
+applyUiTheme();
+
+renderThemeControls();
+
+}
+
+function renderThemeControls(){
+
+const cur=localStorage.getItem(UI_THEME_KEY)||"aurora";
+
+document.querySelectorAll("#themeRow .theme-chip").forEach(b=>{
+b.classList.toggle("active",b.dataset.t===cur);
+});
+
+const sw=document.getElementById("glassSwitch");
+
+if(sw)
+sw.classList.toggle("on",localStorage.getItem(UI_GLASS_KEY)!=="off");
+
+}
+
+
+function openChartSettingsModal(tab){
 
 renderStrategyList();
 renderSmcMarkerList();
 renderChartColorList();
+renderThemeControls();
 
-showChartSettingsTab("analysis");
+renderApiKeyList("finnhub");
+renderApiKeyList("twelvedata");
+renderPocketStatus();
+
+showChartSettingsTab(typeof tab==="string"?tab:"analysis");
 
 document.getElementById(
 "chartSettingsModal"
 ).classList.add("open");
 
 }
+
 
 
 function closeChartSettingsModal(){
@@ -10904,13 +10981,13 @@ return `
 
 const DEFAULT_CHART_COLORS={
 
-upColor:"#2BC482",
-downColor:"#E5484D",
-borderUp:"#2BC482",
-borderDown:"#E5484D",
-wickUp:"#2BC482",
-wickDown:"#E5484D",
-background:"#0A0B0E"
+upColor:"#30D158",
+downColor:"#FF453A",
+borderUp:"#30D158",
+borderDown:"#FF453A",
+wickUp:"#30D158",
+wickDown:"#FF453A",
+background:"#0B0F19"
 
 };
 
@@ -11750,7 +11827,7 @@ instance.priceLines.push(
 instance.series.createPriceLine({
 
 price:result.levels.support,
-color:"#2BC482",
+color:"#30D158",
 lineWidth:1,
 lineStyle:2,
 axisLabelVisible:true,
@@ -11767,7 +11844,7 @@ instance.priceLines.push(
 instance.series.createPriceLine({
 
 price:result.levels.resistance,
-color:"#E5484D",
+color:"#FF453A",
 lineWidth:1,
 lineStyle:2,
 axisLabelVisible:true,
@@ -11841,7 +11918,7 @@ if(smcMarkerSettings.orderBlocks){
 zones.fresh.forEach(z=>{
 
 const solidColor=
-z.type==="bullish"?"#2BC482":"#E5484D";
+z.type==="bullish"?"#30D158":"#FF453A";
 
 drawZoneBox(
 instance,
@@ -11877,7 +11954,7 @@ if(smcMarkerSettings.mitigationBlocks){
 
 zones.mitigated.forEach(z=>{
 
-const solidColor="#E8A33D";
+const solidColor="#FFB340";
 
 drawZoneBox(
 instance,
@@ -12021,7 +12098,7 @@ structEvent.label==="BOS";
 
 const lineColor=
 isBos
-?(structEvent.direction==="bullish"?"#2BC482":"#E5484D")
+?(structEvent.direction==="bullish"?"#30D158":"#FF453A")
 :"#B47EE8";
 
 /*
@@ -12185,8 +12262,8 @@ result.fractal.type==="low"
 
 color:
 result.fractal.type==="low"
-?"#2BC482"
-:"#E5484D",
+?"#30D158"
+:"#FF453A",
 
 shape:
 result.fractal.type==="low"
@@ -12224,7 +12301,7 @@ position:
 flow==="bullish"?"belowBar":"aboveBar",
 
 color:
-flow==="bullish"?"#2BC482":"#E5484D",
+flow==="bullish"?"#30D158":"#FF453A",
 
 shape:"circle",
 
@@ -12256,7 +12333,7 @@ position:
 s.type==="high"?"aboveBar":"belowBar",
 
 color:
-(s.label==="HH"||s.label==="HL")?"#2BC482":"#E5484D",
+(s.label==="HH"||s.label==="HL")?"#30D158":"#FF453A",
 
 shape:
 s.type==="high"?"arrowUp":"arrowDown",
@@ -13889,7 +13966,7 @@ trade.direction==="BUY"
 ?p>trade.entry
 :p<trade.entry;
 
-return winning?"#2BC482":"#E5484D";
+return winning?"#30D158":"#FF453A";
 
 }
 
@@ -15394,7 +15471,7 @@ body.innerHTML=
 </div>
 
 <div class="backtest-summary-item">
-<div class="backtest-summary-value" style="color:${winrate>=50?'#2BC482':'#E5484D'}">${winrate}%</div>
+<div class="backtest-summary-value" style="color:${winrate>=50?'#30D158':'#FF453A'}">${winrate}%</div>
 <div class="backtest-summary-label">винрейт</div>
 </div>
 
@@ -15416,7 +15493,7 @@ lastTrades.length
 
 <div style="display:flex;justify-content:space-between;align-items:center;">
 <span style="font-weight:800;">${t.signal} • score ${t.score}</span>
-<span style="font-size:10px;color:${t.outcome==="WIN"?"#2BC482":t.outcome==="LOSS"?"#E5484D":"#8B9099"}">${t.outcome}</span>
+<span style="font-size:10px;color:${t.outcome==="WIN"?"#30D158":t.outcome==="LOSS"?"#FF453A":"#8B9099"}">${t.outcome}</span>
 </div>
 
 <div style="font-size:9px;color:#8B9099;margin-top:3px;">
