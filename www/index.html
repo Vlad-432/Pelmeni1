@@ -2045,10 +2045,8 @@ style="margin-top:10px;display:flex;flex-direction:column;gap:6px;">
 <div id="csTab-markers" class="cs-tab-content" style="display:none;">
 
 <div class="api-settings-note">
-Что рисовать поверх свечей. Зоны — короткие отрезки от места
-появления: ордер-блок зелёный/красный, протестированный — янтарный,
-FVG — синий, ликвидность — жёлтая. Если включить всё сразу,
-подписи налезут друг на друга: лучше по 2–3 метки.
+Индикаторы на графике. Сейчас готов один — имбаланс. Остальные
+добавляем по одному, каждый отдельно.
 </div>
 
 <div id="smcMarkerList" style="margin-top:10px;display:flex;flex-direction:column;gap:6px;"></div>
@@ -3143,11 +3141,7 @@ openChartSettingsModal("api");
 
 
 
-function closeApiSettingsModal(){
 
-closeChartSettingsModal();
-
-}
 
 
 
@@ -8468,42 +8462,7 @@ return zones;
 }
 
 
-/*
-   Для отрисовки на графике нужны ВСЕ ещё не закрытые
-   имбалансы за недавнюю историю, а не только тот, в котором
-   сейчас сидит цена (это нужно только для score). "Закрыта"
-   зона — когда более поздняя свеча уже полностью прошла её
-   насквозь (цена "залила" гэп).
-*/
 
-function findUnfilledImbalanceZones(candles){
-
-const zones=
-findImbalances(candles,250);
-
-return zones.filter(z=>{
-
-for(let j=z.idx+1;j<candles.length;j++){
-
-if(z.type==="bullish" && candles[j].low<=z.bottom){
-
-return false;
-
-}
-
-if(z.type==="bearish" && candles[j].high>=z.top){
-
-return false;
-
-}
-
-}
-
-return true;
-
-}).slice(-8);
-
-}
 
 
 function imbalanceSignal(data,last){
@@ -11505,6 +11464,8 @@ st.backoffUntil=0;
 
 chartHint(index,"");
 
+renderImbalance(index);
+
 }catch(e){
 
 /* сеть моргнула или лимит запросов — не долбим источник, повторим позже */
@@ -11548,171 +11509,33 @@ function clearChartMarkers(instance){
 instance.priceLines.forEach(line=>{
 
 try{
-
 instance.series.removePriceLine(line);
-
 }catch(e){}
 
 });
 
 instance.priceLines=[];
 
+try{
 instance.series.setMarkers([]);
-
-clearZoneBoxes(instance);
-
-}
-
-
-function clearZoneBoxes(instance){
-
-instance.zoneSeries.forEach(s=>{
-
-try{
-
-instance.chart.removeSeries(s);
-
-}catch(e){}
-
-});
-
-instance.zoneSeries=[];
-
-}
-
-
-/*
-   Короткий отрезок именно между двумя точками ликвидности
-   (не через весь график) — отдельная тонкая LineSeries с
-   двумя точками данных, а не createPriceLine (который всегда
-   на всю ширину).
-*/
-
-function drawLiquiditySegment(instance,fromTimeMs,toTimeMs,price,color,lineStyle){
-
-if(fromTimeMs===null || toTimeMs===null || fromTimeMs===undefined)
-return;
-
-try{
-
-const lineSeries=
-instance.chart.addLineSeries({
-
-color:color||"#F0C14B",
-lineWidth:1,
-lineStyle:lineStyle!==undefined?lineStyle:0,
-priceLineVisible:false,
-lastValueVisible:false,
-crosshairMarkerVisible:false
-
-});
-
-lineSeries.setData([
-
-{time:Math.floor(fromTimeMs/1000),value:price},
-{time:Math.floor(toTimeMs/1000),value:price}
-
-]);
-
-instance.zoneSeries.push(lineSeries);
-
 }catch(e){}
 
 }
 
 
-/*
-   Настоящая закрашенная зона (не линии) — area-серия,
-   залитая от price2 (линия) до price1 (baseValue). Полностью
-   своя, без сторонних плагинов — поэтому чистится без следа
-   на каждое обновление через clearZoneBoxes() выше, и не
-   накапливается при частом обновлении карточки.
-*/
-
-function zoneLabelMarker(candles,timeMs,text,color,position){
-
-const match=
-candles.find(c=>c.time===timeMs);
-
-if(!match)
-return null;
-
-return{
-
-/*
-   size:0 — у библиотеки нет варианта "только текст, без
-   формы", но есть размер метки. Сводим саму фигуру почти
-   к нулю, остаётся читаемым только текст.
-*/
-
-time:Math.floor(match.time/1000),
-position:position||"aboveBar",
-color,
-shape:"circle",
-size:0,
-text
-
-};
-
-}
 
 
-/*
-   Зона не должна тянуться до самого текущего момента — на
-   маленьком мобильном графике это превращает соседние зоны
-   (OB рядом с FVG от одного и того же импульса) в одно
-   сплошное пятно на весь график. Ограничиваем правый край
-   зоны разумным числом свечей вперёд от её появления.
-*/
-
-function capZoneEndTime(candles,fromTimeMs,maxBars){
-
-const idx=
-candles.findIndex(c=>c.time===fromTimeMs);
-
-if(idx===-1)
-return undefined;
-
-const endIdx=
-Math.min(idx+maxBars,candles.length-1);
-
-return candles[endIdx].time;
-
-}
 
 
-function drawZoneBox(instance,candles,fromTimeMs,top,bottom,color,toTimeMs,label){
 
-/*
-   ВАЖНО: пробовал настоящую заливку через area-серию — она
-   в этой библиотеке красит не между top и bottom, а от top
-   до самого НИЗА графика целиком, границы снизу игнорирует.
-   Это и объясняло гигантское зелёное пятно. Откатился на
-   границы-линии — но через createPriceLine они всегда на
-   всю ширину графика, а зона по смыслу — локальная область,
-   не на весь график. Используем тот же приём, что и для
-   ликвидности: короткий отрезок (LineSeries с двумя точками)
-   именно от появления зоны и на разумное число свечей вперёд,
-   а не через createPriceLine.
-*/
 
-/*
-   Раньше тянули на фиксированные 30 свечей вперёд от начала
-   зоны — у свежих зон просто не было столько места до конца
-   доступных данных, обрезались короче, а у старых зон было
-   куда тянуться, и выходило длиннее. Тянем до последней
-   доступной свечи у всех — правый край теперь у всех
-   одинаковый, разная только левая точка (где зона реально
-   появилась), что и корректно.
-*/
 
-const endTime=
-toTimeMs||(candles.length?candles[candles.length-1].time:undefined);
 
-drawLiquiditySegment(instance,fromTimeMs,endTime,top,color,0);
-drawLiquiditySegment(instance,fromTimeMs,endTime,bottom,color,0);
 
-}
+
+
+
+
 
 
 /* =========================================================
@@ -11720,32 +11543,12 @@ drawLiquiditySegment(instance,fromTimeMs,endTime,bottom,color,0);
 ========================================================= */
 
 const SMC_MARKER_DEFS=[
-{id:"orderBlocks",label:"Order Block",desc:"Свежий ордер-блок: последняя встречная свеча перед импульсом, пробившим структуру. Зелёный/красный."},
-{id:"mitigationBlocks",label:"Mitigation Block",desc:"Ордер-блок, который цена уже протестировала. Янтарный."},
-{id:"imbalance",label:"Imbalance / FVG",desc:"FVG — разрыв между свечами, который цена ещё не закрыла. Синий."},
-{id:"liquidity",label:"Ликвидность (equal highs/lows)",desc:"EQH/EQL — равные максимумы/минимумы, где копятся стопы. Жёлтый отрезок между точками."},
-{id:"choch",label:"CHoCH",desc:"CHoCH — первая смена характера движения, ранний признак разворота."},
-{id:"bos",label:"BOS",desc:"BOS — пробой структуры по тренду, подтверждение продолжения."},
-{id:"structure",label:"Структура HH/HL/LH/LL",desc:"HH/HL/LH/LL — значимые свинги (зигзаг): выше или ниже предыдущего такого же."},
-{id:"sessions",label:"Торговые сессии",desc:"Начало сессий Сидней/Азия/Лондон/Нью-Йорк, у каждой свой цвет."},
-{id:"macros",label:"Macro-окна (ICT)",desc:"Временные окна Macro по ICT, время — в выбранном часовом поясе."},
-{id:"orderFlow",label:"Order Flow (прокси)",desc:"Грубая оценка давления покупателей и продавцов по телам свечей (не реальный объём)."}
+{id:"imbalance",label:"Имбаланс (FVG)",desc:"Разрыв между 1-й и 3-й свечой трёх подряд. Закрашенная зона вправо: зелёная — бычья, красная — медвежья. Сужается, когда цена заходит в неё, и пропадает, когда её закрыли."}
 ];
 
 const DEFAULT_SMC_SETTINGS={
-
-orderBlocks:true,
-mitigationBlocks:false,
 imbalance:true,
-liquidity:false,
-choch:false,
-bos:false,
-structure:false,
-sessions:false,
-macros:false,
-orderFlow:false,
 timezone:"America/New_York"
-
 };
 
 function loadSmcMarkerSettings(){
@@ -11812,7 +11615,7 @@ return;
 const tzRow=
 `
 <div class="cs-color-row" style="margin-bottom:8px;">
-<span>Часовой пояс для Macro-окон</span>
+<span>Часовой пояс графика</span>
 <select
 class="modal-input"
 style="width:auto;padding:6px 8px;"
@@ -12173,108 +11976,7 @@ return{fresh,mitigated};
 }
 
 
-/*
-   Для score в стратегии хватает одного самого актуального
-   примера каждого вида (findOrderBlockZones выше) — а вот для
-   отрисовки на графике хотим видеть несколько штук в истории,
-   не только ближайшую. Та же логика поиска, но без остановки
-   после первого найденного блока каждого вида.
-*/
 
-function findOrderBlockZonesMultiple(candles,maxEach){
-
-const n=candles.length;
-
-if(n<10)
-return{fresh:[],mitigated:[]};
-
-const fresh=[];
-const mitigated=[];
-
-for(let i=n-4;i>=Math.max(2,n-250);i--){
-
-if(fresh.length>=maxEach && mitigated.length>=maxEach)
-break;
-
-const base=candles[i];
-const next=candles[i+1];
-
-const avgRange=
-avgCandleRange(candles,i,14);
-
-const impulseUp=
-next.close>next.open &&
-(next.close-next.open)>avgRange*1.8 &&
-impulseBreaksStructure(candles,i+1,"up",20);
-
-const impulseDown=
-next.close<next.open &&
-(next.open-next.close)>avgRange*1.8 &&
-impulseBreaksStructure(candles,i+1,"down",20);
-
-if(impulseUp && base.close<base.open){
-
-const zone={type:"bullish",top:base.high,bottom:base.low,time:base.time};
-
-let touched=false;
-
-for(let j=i+2;j<n;j++){
-
-if(candles[j].low<=zone.top && candles[j].low>=zone.bottom){
-touched=true;
-break;
-}
-
-}
-
-if(touched){
-
-if(mitigated.length<maxEach)
-mitigated.push(zone);
-
-}else{
-
-if(fresh.length<maxEach)
-fresh.push(zone);
-
-}
-
-}
-
-if(impulseDown && base.close>base.open){
-
-const zone={type:"bearish",top:base.high,bottom:base.low,time:base.time};
-
-let touched=false;
-
-for(let j=i+2;j<n;j++){
-
-if(candles[j].high>=zone.bottom && candles[j].high<=zone.top){
-touched=true;
-break;
-}
-
-}
-
-if(touched){
-
-if(mitigated.length<maxEach)
-mitigated.push(zone);
-
-}else{
-
-if(fresh.length<maxEach)
-fresh.push(zone);
-
-}
-
-}
-
-}
-
-return{fresh,mitigated};
-
-}
 
 
 function findLiquidityLevels(candles){
@@ -12372,273 +12074,20 @@ return null;
 }
 
 
-const ICT_MACRO_WINDOWS=[
-{startH:9,startM:50,endH:10,endM:10},
-{startH:10,startM:50,endH:11,endM:10},
-{startH:11,startM:50,endH:12,endM:10},
-{startH:13,startM:10,endH:13,endM:40},
-{startH:15,startM:15,endH:15,endM:45}
-];
 
-function minutesInTimezone(timeMs,timezone){
 
-const parts=
-new Intl.DateTimeFormat("en-US",{
 
-timeZone:timezone,
-hour:"numeric",
-minute:"numeric",
-hour12:false
 
-}).formatToParts(new Date(timeMs));
 
-const h=
-Number(parts.find(p=>p.type==="hour").value);
 
-const m=
-Number(parts.find(p=>p.type==="minute").value);
 
-return h*60+m;
 
-}
 
 
-/*
-   Ищем, где в УЖЕ ПРОШЕДШЕЙ истории свечей проходили
-   macro-окна — не только "идёт прямо сейчас", иначе метка
-   почти всегда пустая и выглядит как будто не работает.
-*/
 
-function findMacroOccurrences(candles,timezone){
 
-const occurrences=[];
 
-let runStart=null;
-let runWindow=null;
 
-candles.forEach((c,i)=>{
-
-const nowMin=
-minutesInTimezone(c.time,timezone);
-
-const win=
-ICT_MACRO_WINDOWS.find(w=>{
-
-const start=w.startH*60+w.startM;
-const end=w.endH*60+w.endM;
-
-return nowMin>=start && nowMin<=end;
-
-});
-
-if(win){
-
-if(runStart===null){
-
-runStart=i;
-runWindow=win;
-
-}
-
-}else if(runStart!==null){
-
-occurrences.push({
-startIdx:runStart,
-endIdx:i-1,
-window:runWindow
-});
-
-runStart=null;
-
-}
-
-});
-
-if(runStart!==null){
-
-occurrences.push({
-startIdx:runStart,
-endIdx:candles.length-1,
-window:runWindow
-});
-
-}
-
-return occurrences.slice(-1);
-
-}
-
-
-function detectSwingStructure(candles){
-
-/*
-   Раньше искали ЛЮБЫЕ локальные пики по хаям и лоям отдельно
-   друг от друга — из-за этого на одном и том же отрезке
-   движения вверх могло найтись сразу несколько "хаёв" подряд
-   без единого "лоу" между ними, и метки выглядели хаотично,
-   не как настоящая структура рынка. Правильно — зигзагом: 
-   после хая считается только следующий лоу (а не ещё один
-   хай), и наоборот. Плюс окно пивота шире (5 свечей по
-   бокам, не 2) — чтобы не ловить вообще каждую мелкую
-   свечу, только значимые развороты.
-*/
-
-const PIVOT_WINDOW=5;
-
-const rawSwings=[];
-
-for(let i=PIVOT_WINDOW;i<candles.length-PIVOT_WINDOW;i++){
-
-const c=candles[i];
-
-let isHigh=true;
-let isLow=true;
-
-for(let k=1;k<=PIVOT_WINDOW;k++){
-
-if(c.high<=candles[i-k].high || c.high<=candles[i+k].high)
-isHigh=false;
-
-if(c.low>=candles[i-k].low || c.low>=candles[i+k].low)
-isLow=false;
-
-}
-
-if(isHigh)
-rawSwings.push({idx:i,type:"high",price:c.high,time:c.time});
-
-if(isLow)
-rawSwings.push({idx:i,type:"low",price:c.low,time:c.time});
-
-}
-
-rawSwings.sort((a,b)=>a.idx-b.idx);
-
-const swings=[];
-
-rawSwings.forEach(s=>{
-
-const lastSwing=
-swings[swings.length-1];
-
-if(!lastSwing){
-
-swings.push(s);
-return;
-
-}
-
-if(lastSwing.type===s.type){
-
-/*
-   Два хая (или два лоя) подряд без разворота между ними —
-   оставляем только более крайний, остальное это один и
-   тот же откат, не два отдельных события.
-*/
-
-const moreExtreme=
-s.type==="high"
-?s.price>lastSwing.price
-:s.price<lastSwing.price;
-
-if(moreExtreme){
-
-swings[swings.length-1]=s;
-
-}
-
-}else{
-
-swings.push(s);
-
-}
-
-});
-
-const labeled=[];
-
-let lastHigh=null;
-let lastLow=null;
-
-swings.forEach(s=>{
-
-if(s.type==="high"){
-
-if(lastHigh!==null){
-
-labeled.push({
-...s,
-label:s.price>lastHigh?"HH":"LH"
-});
-
-}
-
-lastHigh=s.price;
-
-}else{
-
-if(lastLow!==null){
-
-labeled.push({
-...s,
-label:s.price>lastLow?"HL":"LL"
-});
-
-}
-
-lastLow=s.price;
-
-}
-
-});
-
-return labeled.slice(-8);
-
-}
-
-
-const TRADING_SESSIONS=[
-{id:"sydney",label:"Сидней",color:"#9B7EDE",startH:21},
-{id:"asian",label:"Азия",color:"#4FA3E3",startH:23},
-{id:"london",label:"Лондон",color:"#F0C14B",startH:7},
-{id:"newyork",label:"Нью-Йорк",color:"#E8745C",startH:12}
-];
-
-function findSessionStarts(candles){
-
-const markers=[];
-
-for(let i=1;i<candles.length;i++){
-
-const prevH=
-new Date(candles[i-1].time).getUTCHours();
-
-const curH=
-new Date(candles[i].time).getUTCHours();
-
-TRADING_SESSIONS.forEach(s=>{
-
-if(curH===s.startH && prevH!==s.startH){
-
-markers.push({
-
-time:Math.floor(candles[i].time/1000),
-position:"aboveBar",
-color:s.color,
-shape:"circle",
-text:s.label
-
-});
-
-}
-
-});
-
-}
-
-return markers.slice(-6);
-
-}
 
 
 function orderFlowProxy(candles){
@@ -12669,572 +12118,411 @@ return"neutral";
 }
 
 
+/* =========================================================
+   ИНДИКАТОР: ИМБАЛАНС (FVG — Fair Value Gap)
+
+   Три свечи подряд. Если у первой максимум ниже минимума третьей —
+   между ними «дыра», в которую цена не заходила: бычий имбаланс.
+   Если минимум первой выше максимума третьей — медвежий.
+
+     бычий:    низ зоны = high 1-й свечи,  верх = low  3-й
+     медвежий: верх зоны = low  1-й свечи, низ  = high 3-й
+
+   Зона рисуется закрашенным прямоугольником от средней (2-й) свечи
+   вправо. Пока цена в неё заходит, зона сужается (заполнилась
+   частично). Когда цена прошла зону насквозь — имбаланс закрыт и
+   с графика исчезает.
+========================================================= */
+
+const FVG_MIN_ATR=0.25;      /* зона меньше этой доли среднего размаха свечи — шум, не рисуем */
+const FVG_LOOKBACK=3000;     /* смотрим последние N свечей */
+const FVG_MAX_ZONES=40;      /* не больше стольких открытых зон на графике */
+
+const FVG_STYLE={
+bull:{fill:"rgba(48,209,88,0.14)",line:"rgba(48,209,88,0.60)",text:"rgba(48,209,88,0.95)"},
+bear:{fill:"rgba(255,69,58,0.14)",line:"rgba(255,69,58,0.60)",text:"rgba(255,69,58,0.95)"}
+};
+
+function computeFvgZones(data){
+
+/* data: [{time,open,high,low,close}] по возрастанию времени */
+
+const n=data.length;
+
+const zones=[];
+
+if(n<5)
+return zones;
+
+/* средний размах свечи за 14 штук — чтобы отсеять микроскопические разрывы */
+
+const atr=new Array(n).fill(0);
+
+let sum=0;
+
+for(let i=0;i<n;i++){
+
+sum+=data[i].high-data[i].low;
+
+if(i>=14)
+sum-=data[i-14].high-data[i-14].low;
+
+atr[i]=sum/Math.min(i+1,14);
+
+}
+
+for(let i=2;i<n;i++){
+
+const c1=data[i-2];
+const c2=data[i-1];
+const c3=data[i];
+
+let type;
+let top;
+let bottom;
+
+if(c1.high<c3.low){
+
+type="bull";
+bottom=c1.high;
+top=c3.low;
+
+}else if(c1.low>c3.high){
+
+type="bear";
+top=c1.low;
+bottom=c3.high;
+
+}else{
+
+continue;
+
+}
+
+if(top-bottom<atr[i-1]*FVG_MIN_ATR)
+continue;
+
+let curTop=top;
+let curBottom=bottom;
+
+let endIdx=null;
+
+for(let j=i+1;j<n;j++){
+
+const c=data[j];
+
+if(type==="bull"){
+
+if(c.low<=curBottom){endIdx=j;break;}
+
+if(c.low<curTop)curTop=c.low;
+
+}else{
+
+if(c.high>=curTop){endIdx=j;break;}
+
+if(c.high>curBottom)curBottom=c.high;
+
+}
+
+}
+
+zones.push({
+type,
+t1:c2.time,
+t2:endIdx===null?null:data[endIdx].time,
+top:curTop,
+bottom:curBottom,
+filled:endIdx!==null
+});
+
+}
+
+return zones;
+
+}
+
+
+/* ---------- слой на графике (закрашенные прямоугольники) ---------- */
+
+class ImbalanceRenderer{
+
+constructor(owner){
+this._o=owner;
+}
+
+draw(target){
+
+const o=this._o;
+
+if(!o._chart || !o._series || !o._zones.length)
+return;
+
+const ts=o._chart.timeScale();
+
+target.useBitmapCoordinateSpace(scope=>{
+
+const ctx=scope.context;
+const hr=scope.horizontalPixelRatio;
+const vr=scope.verticalPixelRatio;
+const W=scope.bitmapSize.width;
+
+o._zones.forEach(z=>{
+
+const x1=ts.timeToCoordinate(z.t1);
+
+const yTop=o._series.priceToCoordinate(z.top);
+const yBot=o._series.priceToCoordinate(z.bottom);
+
+if(x1===null || yTop===null || yBot===null)
+return;
+
+const left=Math.max(0,Math.round(x1*hr));
+
+let right=W;
+
+if(z.t2!==null){
+
+const x2=ts.timeToCoordinate(z.t2);
+
+if(x2!==null)
+right=Math.min(W,Math.round(x2*hr));
+
+}
+
+if(right<=0 || right<=left)
+return;
+
+const y1=Math.round(Math.min(yTop,yBot)*vr);
+const y2=Math.round(Math.max(yTop,yBot)*vr);
+const h=Math.max(1,y2-y1);
+
+const st=FVG_STYLE[z.type];
+
+ctx.fillStyle=st.fill;
+ctx.fillRect(left,y1,right-left,h);
+
+ctx.strokeStyle=st.line;
+ctx.lineWidth=Math.max(1,Math.round(hr));
+
+ctx.beginPath();
+ctx.moveTo(left,y1+0.5);
+ctx.lineTo(right,y1+0.5);
+ctx.moveTo(left,y2-0.5);
+ctx.lineTo(right,y2-0.5);
+ctx.stroke();
+
+/* середина зоны — пунктиром (там цена чаще всего реагирует) */
+
+if(h>8*vr){
+
+ctx.save();
+
+ctx.setLineDash([4*hr,4*hr]);
+ctx.globalAlpha=0.45;
+
+ctx.beginPath();
+ctx.moveTo(left,Math.round(y1+h/2)+0.5);
+ctx.lineTo(right,Math.round(y1+h/2)+0.5);
+ctx.stroke();
+
+ctx.restore();
+
+}
+
+ctx.fillStyle=st.text;
+ctx.font=Math.round(9*vr)+"px -apple-system,Roboto,sans-serif";
+ctx.textBaseline="top";
+
+ctx.fillText("FVG",left+4*hr,y1+2*vr);
+
+});
+
+});
+
+}
+
+}
+
+class ImbalancePaneView{
+
+constructor(owner){
+this._o=owner;
+}
+
+zOrder(){
+return"bottom";
+}
+
+renderer(){
+return new ImbalanceRenderer(this._o);
+}
+
+}
+
+class ImbalancePrimitive{
+
+constructor(){
+
+this._zones=[];
+this._chart=null;
+this._series=null;
+this._req=null;
+this._views=[new ImbalancePaneView(this)];
+
+}
+
+attached(param){
+
+this._chart=param.chart;
+this._series=param.series;
+this._req=param.requestUpdate;
+
+}
+
+detached(){
+
+this._chart=null;
+this._series=null;
+this._req=null;
+
+}
+
+updateAllViews(){}
+
+paneViews(){
+return this._views;
+}
+
+setZones(zones){
+
+this._zones=zones;
+
+if(this._req)
+this._req();
+
+}
+
+}
+
+
+/*
+   Запасной вариант на случай, если версия библиотеки не умеет
+   свои слои: две тонких линии (верх и низ зоны) вместо заливки.
+*/
+
+function makeImbalanceLines(instance){
+
+let lines=[];
+
+return{
+
+setZones(zones){
+
+lines.forEach(l=>{
+try{instance.chart.removeSeries(l);}catch(e){}
+});
+
+lines=[];
+
+const lastTime=instance.allData.length?instance.allData[instance.allData.length-1].time:null;
+
+zones.forEach(z=>{
+
+const t2=z.t2!==null?z.t2:lastTime;
+
+if(t2===null || t2<=z.t1)
+return;
+
+const st=FVG_STYLE[z.type];
+
+[z.top,z.bottom].forEach(price=>{
+
+try{
+
+const ls=instance.chart.addLineSeries({
+color:st.line,
+lineWidth:1,
+priceLineVisible:false,
+lastValueVisible:false,
+crosshairMarkerVisible:false
+});
+
+ls.setData([{time:z.t1,value:price},{time:t2,value:price}]);
+
+lines.push(ls);
+
+}catch(e){}
+
+});
+
+});
+
+}
+
+};
+
+}
+
+
+function renderImbalance(index){
+
+const instance=chartInstances[index];
+
+if(!instance)
+return;
+
+if(!instance.fvg){
+
+try{
+
+const prim=new ImbalancePrimitive();
+
+instance.series.attachPrimitive(prim);
+
+instance.fvg=prim;
+
+}catch(e){
+
+instance.fvg=makeImbalanceLines(instance);
+
+}
+
+}
+
+let zones=[];
+
+const data=instance.allData;
+
+if(smcMarkerSettings.imbalance && data && data.length>5){
+
+zones=computeFvgZones(data.slice(-FVG_LOOKBACK))
+.filter(z=>!z.filled)
+.slice(-FVG_MAX_ZONES);
+
+}
+
+instance.fvg.setZones(zones);
+
+}
+
+
+/*
+   На графике сейчас рисуется только имбаланс. Остальные индикаторы
+   (ордер-блоки, ликвидность, CHoCH/BOS, структура, сессии и т.д.)
+   убраны и будут добавляться по одному.
+*/
+
 function updateChartMarkers(index,result){
 
-const instance=
-chartInstances[index];
+const instance=chartInstances[index];
 
-if(!instance || !result)
+if(!instance)
 return;
 
 clearChartMarkers(instance);
 
-const chartMarkers=[];
-
-try{
-
-if(result.levels){
-
-if(isFinite(result.levels.support)){
-
-instance.priceLines.push(
-instance.series.createPriceLine({
-
-price:result.levels.support,
-color:"#30D158",
-lineWidth:1,
-lineStyle:2,
-axisLabelVisible:true,
-title:"Поддержка"
-
-})
-);
-
-}
-
-if(isFinite(result.levels.resistance)){
-
-instance.priceLines.push(
-instance.series.createPriceLine({
-
-price:result.levels.resistance,
-color:"#FF453A",
-lineWidth:1,
-lineStyle:2,
-axisLabelVisible:true,
-title:"Сопротивление"
-
-})
-);
-
-}
-
-}
-
-
-const activeIds=
-result.activeStrategies||[];
-
-if(
-smcMarkerSettings.imbalance &&
-instance.lastCandles &&
-instance.lastCandles.length>10
-){
-
-findUnfilledImbalanceZones(instance.lastCandles).forEach(z=>{
-
-/*
-   FVG всегда синий, независимо от направления (как "IMB"
-   на твоём примере) — направление и так написано в тексте
-   фактора, а здесь важнее отличать ТИП зоны от Order Block
-   по цвету с одного взгляда, а не угадывать по оттенку
-   зелёного/красного.
-*/
-
-const solidColor="#4FA3E3";
-
-drawZoneBox(
-instance,
-instance.lastCandles,
-z.time,
-z.top,
-z.bottom,
-solidColor,
-undefined,
-"FVG"
-);
-
-const m=
-zoneLabelMarker(
-instance.lastCandles,z.time,"FVG",solidColor,
-z.type==="bullish"?"belowBar":"aboveBar"
-);
-
-if(m)
-chartMarkers.push(m);
-
-});
-
-}
-
-
-if(
-(smcMarkerSettings.orderBlocks || smcMarkerSettings.mitigationBlocks) &&
-instance.lastCandles &&
-instance.lastCandles.length>10
-){
-
-const zones=
-findOrderBlockZonesMultiple(instance.lastCandles,8);
-
-if(smcMarkerSettings.orderBlocks){
-
-zones.fresh.forEach(z=>{
-
-const solidColor=
-z.type==="bullish"?"#30D158":"#FF453A";
-
-drawZoneBox(
-instance,
-instance.lastCandles,
-z.time,
-z.top,
-z.bottom,
-solidColor,
-undefined,
-"OB"
-);
-
-const m=
-zoneLabelMarker(
-instance.lastCandles,z.time,"OB",solidColor,
-z.type==="bullish"?"belowBar":"aboveBar"
-);
-
-if(m)
-chartMarkers.push(m);
-
-});
-
-}
-
-if(smcMarkerSettings.mitigationBlocks){
-
-/*
-   Mitigation Block — янтарный, независимо от направления:
-   сразу видно "эта зона уже протестирована", не путается
-   со свежим Order Block (зелёный/красный).
-*/
-
-zones.mitigated.forEach(z=>{
-
-const solidColor="#FFB340";
-
-drawZoneBox(
-instance,
-instance.lastCandles,
-z.time,
-z.top,
-z.bottom,
-solidColor,
-undefined,
-"OB-"
-);
-
-const m=
-zoneLabelMarker(
-instance.lastCandles,z.time,"OB-",solidColor,
-z.type==="bullish"?"belowBar":"aboveBar"
-);
-
-if(m)
-chartMarkers.push(m);
-
-});
-
-}
-
-}
-
-
-if(
-smcMarkerSettings.liquidity &&
-instance.lastCandles &&
-instance.lastCandles.length>10
-){
-
-const liq=
-findLiquidityLevels(instance.lastCandles);
-
-if(liq.high){
-
-drawLiquiditySegment(
-instance,liq.highStartTime,liq.highTime,liq.high
-);
-
-const m=
-zoneLabelMarker(
-instance.lastCandles,liq.highTime,"EQH","#F0C14B","aboveBar"
-);
-
-if(m)
-chartMarkers.push(m);
-
-}
-
-if(liq.low){
-
-drawLiquiditySegment(
-instance,liq.lowStartTime,liq.lowTime,liq.low
-);
-
-const m=
-zoneLabelMarker(
-instance.lastCandles,liq.lowTime,"EQL","#F0C14B","belowBar"
-);
-
-if(m)
-chartMarkers.push(m);
-
-}
-
-}
-
-
-/*
-   Liquidity Grab / Sweep — как в LuxAlgo: крестик (×) там,
-   где цена вынесла недавний хай/лоу фитилём и закрылась
-   обратно внутри диапазона. Используем тот же детектор,
-   что уже считает score в Smart Money стратегии.
-*/
-
-if(
-smcMarkerSettings.liquidity &&
-instance.lastCandles &&
-instance.lastCandles.length>21
-){
-
-const sweep=
-liquiditySweep(instance.lastCandles);
-
-if(sweep!==0){
-
-const lastCandle=
-instance.lastCandles[instance.lastCandles.length-1];
-
-chartMarkers.push({
-
-time:Math.floor(lastCandle.time/1000),
-position:sweep===-1?"aboveBar":"belowBar",
-color:"#F0C14B",
-shape:"circle",
-text:"× Liquidity Grab"
-
-});
-
-}
-
-}
-
-
-if(
-(smcMarkerSettings.choch || smcMarkerSettings.bos) &&
-instance.lastCandles
-){
-
-const structEvent=
-detectStructureEvent(
-buildIndicatorContext(
-instance.lastCandles.slice(-ANALYSIS_CANDLES)
-),
-instance.lastCandles
-);
-
-if(
-structEvent &&
-(
-(structEvent.label==="BOS" && smcMarkerSettings.bos) ||
-(structEvent.label==="CHoCH" && smcMarkerSettings.choch)
-)
-){
-
-/*
-   Как в LuxAlgo SMC: BOS красится по направлению (зелёный/
-   красный) — это продолжение тренда. CHoCH — отдельным,
-   контрастным цветом (фиолетовый), вне зависимости от
-   направления — это сигнал "смена характера", он должен
-   бросаться в глаза отдельно от обычных бычьих/медвежьих
-   меток.
-*/
-
-const isBos=
-structEvent.label==="BOS";
-
-const lineColor=
-isBos
-?(structEvent.direction==="bullish"?"#30D158":"#FF453A")
-:"#B47EE8";
-
-/*
-   Было через createPriceLine — всегда на всю ширину графика.
-   BOS/CHoCH по смыслу тоже локальное событие в конкретной
-   точке, не действует вечно вправо — короткий отрезок от
-   места пробоя, тем же приёмом, что и зоны.
-*/
-
-if(
-structEvent.barsAgo!==undefined &&
-instance.lastCandles &&
-instance.lastCandles.length
-){
-
-const eventIdx=
-instance.lastCandles.length-1-structEvent.barsAgo;
-
-const eventCandle=
-instance.lastCandles[eventIdx];
-
-if(eventCandle){
-
-drawLiquiditySegment(
-instance,
-eventCandle.time,
-capZoneEndTime(instance.lastCandles,eventCandle.time,30),
-structEvent.price,
-lineColor,
-isBos?0:2
-);
-
-}
-
-}
-
-if(
-structEvent.barsAgo!==undefined &&
-structEvent.barsAgo<=20 &&
-instance.lastCandles
-){
-
-const idx=
-instance.lastCandles.length-1-structEvent.barsAgo;
-
-const c=
-instance.lastCandles[idx];
-
-if(c){
-
-chartMarkers.push({
-
-time:Math.floor(c.time/1000),
-
-position:
-structEvent.direction==="bullish"?"belowBar":"aboveBar",
-
-color:lineColor,
-
-shape:
-structEvent.direction==="bullish"?"arrowUp":"arrowDown",
-
-text:structEvent.label
-
-});
-
-}
-
-}
-
-}
-
-}
-
-
-if(
-smcMarkerSettings.macros &&
-instance.lastCandles &&
-instance.lastCandles.length>5
-){
-
-findMacroOccurrences(
-instance.lastCandles,
-smcMarkerSettings.timezone||"America/New_York"
-).forEach(occ=>{
-
-const slice=
-instance.lastCandles.slice(occ.startIdx,occ.endIdx+1);
-
-if(!slice.length)
-return;
-
-/*
-   Macro ограничен по времени по смыслу — линия на весь
-   график для него не подходит, поэтому просто отмечаем
-   начало и конец окна точками-маркерами на нужных свечах.
-*/
-
-const startMarker=
-zoneLabelMarker(
-instance.lastCandles,slice[0].time,
-`Macro ${String(occ.window.startH).padStart(2,"0")}:${String(occ.window.startM).padStart(2,"0")}`,
-"#8B9099","aboveBar"
-);
-
-if(startMarker)
-chartMarkers.push(startMarker);
-
-if(slice.length>1){
-
-const endMarker=
-zoneLabelMarker(
-instance.lastCandles,slice[slice.length-1].time,
-"Macro end","#8B9099","belowBar"
-);
-
-if(endMarker)
-chartMarkers.push(endMarker);
-
-}
-
-});
-
-}
-
-
-const fractalFamily=
-activeIds.includes("reversal") ||
-activeIds.includes("smart_money") ||
-activeIds.includes("combined");
-
-
-
-if(
-fractalFamily &&
-result.fractal &&
-result.fractal.barsAgo<=6 &&
-instance.lastCandles &&
-instance.lastCandles.length
-){
-
-const candles=
-instance.lastCandles;
-
-const idx=
-candles.length-1-result.fractal.barsAgo;
-
-const c=
-candles[idx];
-
-if(c){
-
-chartMarkers.push({
-
-time:Math.floor(c.time/1000),
-
-position:
-result.fractal.type==="low"
-?"belowBar"
-:"aboveBar",
-
-color:
-result.fractal.type==="low"
-?"#30D158"
-:"#FF453A",
-
-shape:
-result.fractal.type==="low"
-?"arrowUp"
-:"arrowDown",
-
-text:"фрактал"
-
-});
-
-}
-
-}
-
-
-if(
-smcMarkerSettings.orderFlow &&
-instance.lastCandles &&
-instance.lastCandles.length>=10
-){
-
-const flow=
-orderFlowProxy(instance.lastCandles);
-
-if(flow!=="neutral"){
-
-const last=
-instance.lastCandles[instance.lastCandles.length-1];
-
-chartMarkers.push({
-
-time:Math.floor(last.time/1000),
-
-position:
-flow==="bullish"?"belowBar":"aboveBar",
-
-color:
-flow==="bullish"?"#30D158":"#FF453A",
-
-shape:"circle",
-
-text:
-flow==="bullish"
-?"Order Flow: покупатели"
-:"Order Flow: продавцы"
-
-});
-
-}
-
-}
-
-
-if(
-smcMarkerSettings.structure &&
-instance.lastCandles &&
-instance.lastCandles.length>10
-){
-
-detectSwingStructure(instance.lastCandles).forEach(s=>{
-
-chartMarkers.push({
-
-time:Math.floor(s.time/1000),
-
-position:
-s.type==="high"?"aboveBar":"belowBar",
-
-color:
-(s.label==="HH"||s.label==="HL")?"#30D158":"#FF453A",
-
-shape:
-s.type==="high"?"arrowUp":"arrowDown",
-
-text:s.label
-
-});
-
-});
-
-}
-
-
-if(
-smcMarkerSettings.sessions &&
-instance.lastCandles &&
-instance.lastCandles.length>10
-){
-
-findSessionStarts(instance.lastCandles).forEach(m=>{
-
-chartMarkers.push(m);
-
-});
-
-}
-
-
-if(chartMarkers.length){
-
-chartMarkers.sort((a,b)=>a.time-b.time);
-
-instance.series.setMarkers(chartMarkers);
-
-}
-
-}catch(e){}
+renderImbalance(index);
 
 }
 
