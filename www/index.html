@@ -650,6 +650,177 @@ header{
     padding:0;
 }
 
+/* ---------- график на весь экран ---------- */
+.chart-fs-btn{
+    position:absolute;
+    top:5px;
+    right:8px;
+    z-index:7;
+    width:28px;
+    height:28px;
+    border-radius:50%;
+    border:1px solid var(--stroke);
+    background:rgba(0,0,0,.38);
+    color:var(--text);
+    font-size:14px;
+    line-height:1;
+    cursor:pointer;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+}
+.chart-fs-btn:active{background:rgba(255,255,255,.2)}
+.fs-chart{
+    position:fixed;
+    inset:0;
+    z-index:150;
+    display:none;
+    flex-direction:column;
+    background:
+        radial-gradient(46% 34% at 12% 8%,var(--blob1),transparent 70%),
+        radial-gradient(40% 32% at 92% 30%,var(--blob2),transparent 70%),
+        var(--bg);
+}
+.fs-chart.open{display:flex}
+.fs-bar{
+    flex:0 0 auto;
+    display:flex;
+    align-items:center;
+    gap:8px;
+    padding:max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 8px max(10px,env(safe-area-inset-left));
+    background:var(--sheet);
+    -webkit-backdrop-filter:var(--blur);
+    backdrop-filter:var(--blur);
+    border-bottom:1px solid var(--stroke-soft);
+}
+.fs-btn{
+    flex:0 0 auto;
+    width:34px;
+    height:34px;
+    border-radius:50%;
+    border:1px solid var(--stroke);
+    background:var(--glass);
+    color:var(--text);
+    font-size:15px;
+    line-height:1;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    cursor:pointer;
+}
+.fs-btn:active{background:var(--glass-2)}
+.fs-title{
+    flex:0 1 auto;
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    overflow:hidden;
+    line-height:1.2;
+}
+.fs-title b{
+    font-size:13px;
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    max-width:120px;
+}
+.fs-title span{
+    font-size:11px;
+    color:var(--text-2);
+    white-space:nowrap;
+    overflow:hidden;
+    text-overflow:ellipsis;
+}
+.fs-sig{
+    flex:0 0 auto;
+    font-size:10px;
+    font-weight:800;
+    padding:3px 8px;
+    border-radius:999px;
+    background:var(--glass-in);
+    color:var(--warn);
+}
+.fs-sig.buy{color:var(--up);background:rgba(48,209,88,.14)}
+.fs-sig.sell{color:var(--down);background:rgba(255,69,58,.14)}
+.fs-sig:empty{display:none}
+.fs-tfs{
+    flex:1 1 auto;
+    min-width:0;
+    display:flex;
+    gap:5px;
+    overflow-x:auto;
+    -webkit-overflow-scrolling:touch;
+    scroll-snap-type:x proximity;
+}
+.fs-tf{
+    flex:0 0 auto;
+    scroll-snap-align:start;
+    border:1px solid var(--stroke-soft);
+    background:var(--glass-in);
+    color:var(--text-2);
+    border-radius:999px;
+    padding:7px 13px;
+    font-size:12px;
+    font-weight:700;
+    cursor:pointer;
+}
+.fs-tf.active{
+    background:var(--accent-soft);
+    color:var(--accent);
+    border-color:var(--accent);
+}
+.fs-body{
+    flex:1 1 auto;
+    min-height:0;
+    position:relative;
+    display:flex;
+    flex-direction:column;
+    padding:0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.fs-body .chart{
+    flex:1 1 auto !important;
+    width:100% !important;
+    min-height:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    clip-path:none !important;
+}
+.fs-body .chart-widget,
+.fs-body .chart-widget > div{
+    min-height:0 !important;
+}
+.fs-body .chart-fs-btn{display:none}
+.fs-hint{
+    position:absolute;
+    left:50%;
+    bottom:18px;
+    transform:translateX(-50%);
+    max-width:86%;
+    text-align:center;
+    background:var(--sheet);
+    border:1px solid var(--stroke);
+    color:var(--text);
+    font-size:11px;
+    line-height:1.4;
+    padding:8px 14px;
+    border-radius:14px;
+    opacity:0;
+    pointer-events:none;
+    transition:opacity .25s;
+}
+.fs-hint.show{opacity:1}
+@media (orientation:portrait){
+    .fs-bar{flex-wrap:wrap;row-gap:7px}
+    .fs-title{flex:1 1 0}
+    .fs-title b{max-width:none}
+    .fs-tfs{order:9;flex:1 1 100%}
+}
+@media (orientation:landscape) and (max-height:520px){
+    .fs-bar{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:4px;gap:6px}
+    .fs-btn{width:28px;height:28px;font-size:13px}
+    .fs-tf{padding:5px 11px;font-size:11px}
+}
+
 /* подсказка про подгрузку истории */
 .chart-hint{
     position:absolute;
@@ -2066,6 +2237,31 @@ style="display:none;margin-top:6px;">
 </div>
 
 
+<div class="fs-chart" id="fsChart">
+
+<div class="fs-bar">
+
+<button class="fs-btn" onclick="closeChartFullscreen()" aria-label="Закрыть">✕</button>
+
+<div class="fs-title">
+<b id="fsSym"></b>
+<span id="fsPrice"></span>
+</div>
+
+<span class="fs-sig" id="fsSig"></span>
+
+<div class="fs-tfs" id="fsTfs"></div>
+
+<button class="fs-btn" id="fsRotate" onclick="fsToggleRotate()" aria-label="Повернуть">⟳</button>
+
+</div>
+
+<div class="fs-body" id="fsBody"></div>
+
+<div class="fs-hint" id="fsHint"></div>
+
+</div>
+
 <div
 class="modal"
 id="sourceModal">
@@ -3470,6 +3666,13 @@ class="chart-symbol-label"
 id="chart-symbol-${index}"
 style="position:absolute;top:6px;left:8px;z-index:5;max-width:60%;font-size:10px;line-height:1.3;font-weight:700;color:#ECEEF1;text-shadow:0 1px 2px rgba(0,0,0,.9);letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;background:none;border:0;padding:0;">
 </div>
+
+<button
+class="chart-fs-btn"
+onclick="openChartFullscreen(${index})"
+aria-label="На весь экран">
+⤢
+</button>
 
 <div
 class="chart-widget"
@@ -10806,6 +11009,363 @@ mirror(item);
 
 
 /* =========================================================
+   ГРАФИК НА ВЕСЬ ЭКРАН
+
+   Сам блок графика (вместе со свечами, зонами и подгруженной
+   историей) переезжает в полноэкранный слой, а на его месте в
+   карточке остаётся пустая заглушка той же высоты. При закрытии
+   возвращается обратно — второй график и повторная загрузка не
+   нужны.
+========================================================= */
+
+let fsIndex=null;
+let fsTfBtns=[];
+let fsObservers=[];
+let fsUsedFullscreenApi=false;
+let fsForcedOrientation=false;
+
+function fsLayout(){
+
+if(fsIndex===null)
+return;
+
+const body=document.getElementById("fsBody");
+const chartEl=document.getElementById(`chart-${fsIndex}`);
+const widget=document.getElementById(`chart-widget-${fsIndex}`);
+
+if(!body || !chartEl || !widget)
+return;
+
+const h=Math.max(120,body.clientHeight);
+
+/* график масштабируется по контейнеру — даём ему точную высоту в пикселях */
+
+chartEl.style.setProperty("height",h+"px","important");
+widget.style.setProperty("height",h+"px","important");
+
+const landscape=window.innerWidth>window.innerHeight;
+
+const rot=document.getElementById("fsRotate");
+
+if(rot)
+rot.title=landscape?"Вернуть вертикально":"Повернуть горизонтально";
+
+}
+
+function fsSyncTf(){
+
+if(fsIndex===null)
+return;
+
+document.querySelectorAll("#fsTfs .fs-tf").forEach((b,k)=>{
+
+const src=fsTfBtns[k];
+
+b.classList.toggle("active",!!src && src.classList.contains("active"));
+
+});
+
+}
+
+function fsSyncHeader(){
+
+if(fsIndex===null)
+return;
+
+const card=cards[fsIndex];
+
+const price=document.getElementById(`price-${fsIndex}`);
+const sig=document.getElementById(`signal-${fsIndex}`);
+
+document.getElementById("fsSym").textContent=
+card.source==="pocket"?(card.poName||card.symbol):card.symbol;
+
+document.getElementById("fsPrice").textContent=
+price?price.textContent:"";
+
+const sigEl=document.getElementById("fsSig");
+
+const text=sig?sig.textContent.trim():"";
+
+const show=/^(BUY|SELL|WAIT)$/.test(text);
+
+sigEl.textContent=show?text:"";
+
+sigEl.className="fs-sig"+(text==="BUY"?" buy":(text==="SELL"?" sell":""));
+
+}
+
+function fsHint(text){
+
+const el=document.getElementById("fsHint");
+
+if(!el)
+return;
+
+el.textContent=text;
+
+el.classList.add("show");
+
+clearTimeout(el._t);
+
+el._t=setTimeout(()=>el.classList.remove("show"),4200);
+
+}
+
+function openChartFullscreen(index){
+
+const overlay=document.getElementById("fsChart");
+
+const chartEl=document.getElementById(`chart-${index}`);
+
+if(!overlay || !chartEl || fsIndex!==null || !cards[index])
+return;
+
+fsIndex=index;
+
+/* заглушка на месте графика, чтобы карточка не «схлопнулась» */
+
+const ph=document.createElement("div");
+
+ph.id=`chart-ph-${index}`;
+
+ph.style.cssText="flex:none;height:"+chartEl.getBoundingClientRect().height+"px";
+
+chartEl.parentNode.insertBefore(ph,chartEl);
+
+/* кнопки таймфреймов этой карточки — берём до переезда графика */
+
+fsTfBtns=[...document.querySelectorAll(".timeframe")].filter(b=>
+(b.getAttribute("onclick")||"").indexOf(`changeTimeframe(${index},`)===0
+);
+
+const tfs=document.getElementById("fsTfs");
+
+tfs.innerHTML="";
+
+fsTfBtns.forEach((src,k)=>{
+
+const b=document.createElement("button");
+
+b.className="fs-tf";
+
+b.textContent=src.textContent.trim();
+
+b.onclick=()=>{
+
+src.click();
+
+setTimeout(()=>{fsSyncTf();fsLayout();},60);
+
+};
+
+tfs.appendChild(b);
+
+});
+
+document.getElementById("fsBody").appendChild(chartEl);
+
+overlay.classList.add("open");
+
+document.body.classList.add("fs-open");
+
+fsSyncTf();
+fsSyncHeader();
+
+/* цена и сигнал в шапке обновляются вместе с карточкой */
+
+fsObservers=[];
+
+["price","signal"].forEach(id=>{
+
+const el=document.getElementById(`${id}-${index}`);
+
+if(!el)
+return;
+
+const ob=new MutationObserver(fsSyncHeader);
+
+ob.observe(el,{childList:true,characterData:true,subtree:true});
+
+fsObservers.push(ob);
+
+});
+
+fsLayout();
+
+setTimeout(fsLayout,120);
+
+/* системный полный экран (прячет панели Android), если WebView это разрешает */
+
+fsUsedFullscreenApi=false;
+
+try{
+
+if(overlay.requestFullscreen){
+
+overlay.requestFullscreen()
+.then(()=>{fsUsedFullscreenApi=true;fsLayout();})
+.catch(()=>{});
+
+}
+
+}catch(e){}
+
+}
+
+function closeChartFullscreen(){
+
+if(fsIndex===null)
+return;
+
+const index=fsIndex;
+
+const overlay=document.getElementById("fsChart");
+
+const chartEl=document.getElementById(`chart-${index}`);
+
+const widget=document.getElementById(`chart-widget-${index}`);
+
+const ph=document.getElementById(`chart-ph-${index}`);
+
+fsObservers.forEach(o=>o.disconnect());
+
+fsObservers=[];
+
+fsIndex=null;
+
+if(chartEl){
+
+chartEl.style.removeProperty("height");
+
+if(ph)
+ph.replaceWith(chartEl);
+
+}
+
+if(widget)
+widget.style.removeProperty("height");
+
+if(ph && ph.parentNode)
+ph.remove();
+
+overlay.classList.remove("open");
+
+document.body.classList.remove("fs-open");
+
+try{
+
+if(document.fullscreenElement && document.exitFullscreen)
+document.exitFullscreen().catch(()=>{});
+
+}catch(e){}
+
+fsRestoreOrientation();
+
+}
+
+/* ---------- поворот ---------- */
+
+function fsOrientationRequest(mode){
+
+/*
+   Из страницы поворот экрана доступен не везде: в обычном Chrome он
+   работает только в полноэкранном режиме, в WebView — если приложение
+   это разрешило. Если нативная часть даст мост CryptoScrNative с методом
+   setOrientation("landscape" | "portrait" | "auto"), используем и его.
+*/
+
+try{
+
+if(window.CryptoScrNative && typeof CryptoScrNative.setOrientation==="function")
+CryptoScrNative.setOrientation(mode);
+
+}catch(e){}
+
+try{
+
+if(screen.orientation){
+
+if(mode==="auto"){
+
+screen.orientation.unlock();
+
+}else{
+
+screen.orientation.lock(mode).catch(()=>{});
+
+}
+
+}
+
+}catch(e){}
+
+}
+
+function fsToggleRotate(){
+
+const wasLandscape=window.innerWidth>window.innerHeight;
+
+fsForcedOrientation=true;
+
+fsOrientationRequest(wasLandscape?"portrait":"landscape");
+
+/* если за секунду вид не сменился — честно говорим, что делать */
+
+setTimeout(()=>{
+
+const nowLandscape=window.innerWidth>window.innerHeight;
+
+if(fsIndex!==null && nowLandscape===wasLandscape){
+
+fsHint("Приложение не может повернуть экран само. Поверни телефон рукой. Если не поворачивается — в сборке APK запрещён поворот экрана (автоповорот на телефоне при этом должен быть включён).");
+
+}
+
+},1000);
+
+}
+
+function fsRestoreOrientation(){
+
+if(!fsForcedOrientation)
+return;
+
+fsForcedOrientation=false;
+
+fsOrientationRequest("auto");
+
+}
+
+window.addEventListener("resize",()=>{
+
+if(fsIndex===null)
+return;
+
+fsLayout();
+
+setTimeout(fsLayout,150);
+
+});
+
+document.addEventListener("fullscreenchange",()=>{
+
+/* вышли из системного полного экрана жестом «назад» — закрываем и наш слой */
+
+if(!document.fullscreenElement && fsIndex!==null && fsUsedFullscreenApi)
+closeChartFullscreen();
+
+});
+
+document.addEventListener("keydown",e=>{
+
+if(e.key==="Escape" && fsIndex!==null)
+closeChartFullscreen();
+
+});
+
+
+/* =========================================================
    ПОДГРУЗКА ИСТОРИИ ПРИ ПРОКРУТКЕ ВЛЕВО
 
    Раньше график получал только последние 250 свечей один раз
@@ -12924,9 +13484,7 @@ interval;
 
 
 const card=
-document.getElementById(
-`chart-${index}`
-).parentElement;
+button.closest(".card");
 
 
 card.querySelectorAll(
