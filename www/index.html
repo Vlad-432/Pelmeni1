@@ -650,6 +650,24 @@ header{
     padding:0;
 }
 
+/* подсказка про подгрузку истории */
+.chart-hint{
+    position:absolute;
+    left:10px;
+    bottom:34px;
+    z-index:6;
+    font-size:10px;
+    color:var(--text-2);
+    background:rgba(0,0,0,.5);
+    border:1px solid var(--stroke-soft);
+    padding:3px 9px;
+    border-radius:999px;
+    pointer-events:none;
+    opacity:0;
+    transition:opacity .2s;
+}
+.chart-hint.show{opacity:1}
+
 /* ---------- сигналы и журнал ---------- */
 .signals-page{
     padding:10px 12px;
@@ -4271,10 +4289,57 @@ return map[interval] || "5min";
 }
 
 
+/* дата для end_date: в том же виде (локальное время), в каком мы читаем datetime из ответа */
+
+function tdDateString(ms){
+
+const d=new Date(ms);
+
+const p=n=>String(n).padStart(2,"0");
+
+return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+" "+
+p(d.getHours())+":"+p(d.getMinutes())+":"+p(d.getSeconds());
+
+}
+
+
+/* более старые свечи Binance (для прокрутки графика влево) */
+
+async function getCryptoKlinesBefore(symbol,interval,beforeMs,limit){
+
+const url=
+"https://api.binance.com/api/v3/klines"+
+"?symbol="+encodeURIComponent(symbol)+
+"&interval="+binanceInterval(interval)+
+"&limit="+limit+
+"&endTime="+(beforeMs-1);
+
+const response=await fetchWithRetry(url);
+
+if(!response.ok)
+throw new Error("Не удалось загрузить историю Binance");
+
+const data=await response.json();
+
+return data.map(c=>({
+
+time:c[0],
+open:parseFloat(c[1]),
+high:parseFloat(c[2]),
+low:parseFloat(c[3]),
+close:parseFloat(c[4]),
+volume:parseFloat(c[5])
+
+}));
+
+}
+
+
 async function getForexKlines(
 symbol,
 interval,
-outputsizeOverride
+outputsizeOverride,
+endBeforeMs
 ){
 
 const resampleFactor=
@@ -4321,6 +4386,7 @@ encodeURIComponent(pair)+
 twelveInterval(interval)+
 "&outputsize="+
 (outputsizeOverride||ANALYSIS_CANDLES)+
+(endBeforeMs?"&end_date="+encodeURIComponent(tdDateString(endBeforeMs-1)):"")+
 "&apikey="+
 encodeURIComponent(apiKey);
 
@@ -5900,7 +5966,7 @@ data:Array.isArray(data)?data:[]
    не перестанет отдавать новое).
 */
 
-PocketClient.prototype.requestCandles=async function(asset,periodSec,count){
+PocketClient.prototype.requestCandles=async function(asset,periodSec,count,untilSec){
 
 if(!this.isReady())
 throw new Error("Pocket Option не подключён");
@@ -5909,7 +5975,7 @@ const pageCandles=Math.min(Math.max(count,60),200);
 
 const map=new Map();
 
-let until=Math.floor(Date.now()/1000);
+let until=untilSec?Math.floor(untilSec):Math.floor(Date.now()/1000);
 
 let pages=0;
 let sawTicks=false;
@@ -6287,6 +6353,39 @@ return resampleCandles(base,factor);
 }
 
 return poFetchCandles(symbol,interval,count);
+
+}
+
+
+/* более старые свечи Pocket Option (для прокрутки графика влево) */
+
+async function getPocketOlderKlines(symbol,interval,beforeMs,count){
+
+await poWaitReady(15000);
+
+const period=poPeriodSec(interval);
+
+try{
+
+const list=await getPoClient().requestCandles(
+symbol,
+period,
+count,
+Math.floor(beforeMs/1000)-1
+);
+
+return list.filter(c=>c.time<beforeMs);
+
+}catch(e){
+
+/* пустой ответ = история закончилась, это не ошибка */
+
+if(/не вернул свечей/.test(e.message))
+return[];
+
+throw e;
+
+}
 
 }
 
@@ -10456,18 +10555,31 @@ minMove:1/Math.pow(10,precision)
 });
 
 const instance={
-
 chart,
 series,
 container,
 priceLines:[],
 zoneSeries:[],
 lastCandles:null,
-resizeObserver
-
+resizeObserver,
+allData:[],
+older:{loading:false,exhausted:false,backoffUntil:0}
 };
 
 chartInstances[index]=instance;
+
+/* подходим к левому краю — подгружаем более старые свечи */
+
+try{
+
+chart.timeScale().subscribeVisibleLogicalRangeChange(range=>{
+
+if(range && range.from<25)
+loadOlderCandles(index);
+
+});
+
+}catch(e){}
 
 return instance;
 
@@ -10534,10 +10646,21 @@ if(!chartData.length)
 return;
 
 /*
+   История на графике = всё, что уже есть. Свежие свечи заменяют
+   только своё окно (последние ~250), а всё более старое — в том
+   числе подгруженное при прокрутке влево — остаётся нетронутым.
+*/
+
+const firstTime=chartData[0].time;
+
+instance.allData=(instance.allData||[])
+.filter(c=>c.time<firstTime)
+.concat(chartData);
+
+/*
    Если график уже заполнен и его последняя свеча есть в новых
    данных — обновляем только хвост. Так автообновление не сбрасывает
-   место, куда пользователь прокрутил график, и не перерисовывает
-   всё каждые 15–20 секунд.
+   место, куда пользователь прокрутил график.
 */
 
 let incremental=false;
@@ -10567,7 +10690,7 @@ incremental=false;
 
 if(!incremental){
 
-instance.series.setData(chartData);
+instance.series.setData(instance.allData);
 
 instance.hasData=true;
 
@@ -10596,6 +10719,249 @@ instance.lastCandles=candles;
 }
 
 
+function updateChartLastPrice(index,price){
+
+const instance=chartInstances[index];
+
+if(!instance || !instance.lastCandles || !instance.lastCandles.length || !isFinite(price))
+return;
+
+const candles=instance.lastCandles;
+
+let last=candles[candles.length-1];
+
+const card=cards[index];
+
+const periodMs=card?timeframeMinutes(card.interval)*60000:0;
+
+const mirror=item=>{
+
+/* то же самое в общем массиве истории, чтобы подгрузка старых свечей не теряла живую */
+
+const all=instance.allData;
+
+if(!all)
+return;
+
+const tail=all[all.length-1];
+
+if(tail && tail.time===item.time)
+all[all.length-1]=item;
+else if(!tail || tail.time<item.time)
+all.push(item);
+
+};
+
+/*
+   Если период последней свечи уже закончился — тик относится к
+   НОВОЙ свече. Раньше он дописывался в старую и растягивал её.
+*/
+
+if(periodMs && Date.now()>=last.time+periodMs){
+
+const start=Math.floor(Date.now()/periodMs)*periodMs;
+
+if(start>last.time){
+
+last={time:start,open:price,high:price,low:price,close:price,volume:0};
+
+candles.push(last);
+
+const item={time:Math.floor(start/1000),open:price,high:price,low:price,close:price};
+
+try{
+instance.series.update(item);
+}catch(e){}
+
+mirror(item);
+
+instance.lastChartTime=item.time;
+
+return;
+
+}
+
+}
+
+last.close=price;
+
+if(price>last.high)last.high=price;
+if(price<last.low)last.low=price;
+
+const item={
+time:Math.floor(last.time/1000),
+open:last.open,
+high:last.high,
+low:last.low,
+close:last.close
+};
+
+try{
+instance.series.update(item);
+}catch(e){}
+
+mirror(item);
+
+}
+
+
+/* =========================================================
+   ПОДГРУЗКА ИСТОРИИ ПРИ ПРОКРУТКЕ ВЛЕВО
+
+   Раньше график получал только последние 250 свечей один раз
+   и на этом всё: дальше влево просто не было данных. Теперь,
+   когда видимая область подходит к левому краю, запрашиваем у
+   источника следующую порцию более старых свечей и дописываем
+   её слева, не сдвигая то, на что ты смотришь.
+========================================================= */
+
+const HISTORY_MAX_CANDLES=20000;
+
+function chartHint(index,text,ms){
+
+const box=document.getElementById(`chart-${index}`);
+
+if(!box)
+return;
+
+let el=document.getElementById(`chart-hint-${index}`);
+
+if(!el){
+
+el=document.createElement("div");
+el.id=`chart-hint-${index}`;
+el.className="chart-hint";
+
+box.appendChild(el);
+
+}
+
+clearTimeout(el._t);
+
+if(!text){
+
+el.classList.remove("show");
+return;
+
+}
+
+el.textContent=text;
+el.classList.add("show");
+
+if(ms)
+el._t=setTimeout(()=>el.classList.remove("show"),ms);
+
+}
+
+
+async function getOlderKlines(card,beforeMs){
+
+if(SYNTHETIC_TF_FACTORS[card.interval])
+return[];
+
+if(card.source==="pocket")
+return getPocketOlderKlines(card.symbol,card.interval,beforeMs,300);
+
+if(card.type==="forex")
+return getForexKlines(card.symbol,card.interval,500,beforeMs);
+
+return getCryptoKlinesBefore(card.symbol,card.interval,beforeMs,1000);
+
+}
+
+
+async function loadOlderCandles(index){
+
+const inst=chartInstances[index];
+
+const card=cards[index];
+
+if(!inst || !card || !inst.older || !inst.allData || !inst.allData.length)
+return;
+
+const st=inst.older;
+
+if(st.loading || st.exhausted || Date.now()<st.backoffUntil)
+return;
+
+if(inst.allData.length>=HISTORY_MAX_CANDLES){
+
+st.exhausted=true;
+
+return;
+
+}
+
+st.loading=true;
+
+chartHint(index,"⏳ Загружаю историю…");
+
+try{
+
+const earliestMs=inst.allData[0].time*1000;
+
+const older=await getOlderKlines(card,earliestMs);
+
+/* пока ждали, график могли пересоздать (смена пары или таймфрейма) */
+
+if(chartInstances[index]!==inst)
+return;
+
+const have=new Set(inst.allData.map(c=>c.time));
+
+const fresh=older
+.map(c=>({time:Math.floor(c.time/1000),open:c.open,high:c.high,low:c.low,close:c.close}))
+.filter(c=>c.time<inst.allData[0].time && !have.has(c.time))
+.sort((a,b)=>a.time-b.time);
+
+if(!fresh.length){
+
+st.exhausted=true;
+
+chartHint(index,"Это начало истории",2200);
+
+return;
+
+}
+
+const range=inst.chart.timeScale().getVisibleLogicalRange();
+
+inst.allData=fresh.concat(inst.allData);
+
+inst.series.setData(inst.allData);
+
+/* индексы свечей сдвинулись на число добавленных — возвращаем тот же участок */
+
+if(range){
+
+inst.chart.timeScale().setVisibleLogicalRange({
+from:range.from+fresh.length,
+to:range.to+fresh.length
+});
+
+}
+
+st.backoffUntil=0;
+
+chartHint(index,"");
+
+}catch(e){
+
+/* сеть моргнула или лимит запросов — не долбим источник, повторим позже */
+
+st.backoffUntil=Date.now()+20000;
+
+chartHint(index,"История пока не загрузилась",2500);
+
+}finally{
+
+st.loading=false;
+
+}
+
+}
+
+
 /*
    Живой тик с WebSocket обновляет цифры наверху карточки
    каждую секунду, а график раньше узнавал о новой цене
@@ -10614,69 +10980,7 @@ instance.lastCandles=candles;
    следующий полный loadSignal.
 */
 
-function updateChartLastPrice(index,price){
 
-const instance=chartInstances[index];
-
-if(!instance || !instance.lastCandles || !instance.lastCandles.length || !isFinite(price))
-return;
-
-const candles=instance.lastCandles;
-
-let last=candles[candles.length-1];
-
-const card=cards[index];
-
-const periodMs=card?timeframeMinutes(card.interval)*60000:0;
-
-/*
-   Если период последней свечи уже закончился — тик относится к
-   НОВОЙ свече. Раньше он дописывался в старую и растягивал её, пока
-   вручную не обновишь график.
-*/
-
-if(periodMs && Date.now()>=last.time+periodMs){
-
-const start=Math.floor(Date.now()/periodMs)*periodMs;
-
-if(start>last.time){
-
-last={time:start,open:price,high:price,low:price,close:price,volume:0};
-
-candles.push(last);
-
-try{
-
-instance.series.update({time:Math.floor(start/1000),open:price,high:price,low:price,close:price});
-
-}catch(e){}
-
-instance.lastChartTime=Math.floor(start/1000);
-
-return;
-
-}
-
-}
-
-last.close=price;
-
-if(price>last.high)last.high=price;
-if(price<last.low)last.low=price;
-
-try{
-
-instance.series.update({
-time:Math.floor(last.time/1000),
-open:last.open,
-high:last.high,
-low:last.low,
-close:last.close
-});
-
-}catch(e){}
-
-}
 
 
 function clearChartMarkers(instance){
